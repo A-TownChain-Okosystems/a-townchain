@@ -109,12 +109,20 @@ pub struct QuorumCertificate {
 impl QuorumCertificate {
     /// 2/3 der aktiven Voting-Power (aufgerundet), als kleinste ganze Zahl.
     pub fn required_power(total_power: u64) -> u64 {
-        // kleinste P mit 3*P >= 2*total
-        (2 * total_power).div_ceil(3)
+        // ceil(2 * total_power / 3), ohne Multiplikationsueberlauf.
+        let quotient = total_power / 3;
+        let remainder = total_power % 3;
+        quotient * 2 + match remainder {
+            0 => 0,
+            1 => 1,
+            _ => 2,
+        }
     }
 
     pub fn has_quorum(&self) -> bool {
-        self.total_power > 0 && self.signed_power * 3 >= self.total_power * 2
+        self.total_power > 0
+            && self.signed_power <= self.total_power
+            && self.signed_power >= Self::required_power(self.total_power)
     }
 
     pub fn summary(&self) -> String {
