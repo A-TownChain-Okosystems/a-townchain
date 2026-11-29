@@ -109,12 +109,20 @@ pub struct QuorumCertificate {
 impl QuorumCertificate {
     /// 2/3 der aktiven Voting-Power (aufgerundet), als kleinste ganze Zahl.
     pub fn required_power(total_power: u64) -> u64 {
-        // kleinste P mit 3*P >= 2*total
-        (2 * total_power).div_ceil(3)
+        // ceil(2 * total_power / 3), ohne Multiplikationsueberlauf.
+        let quotient = total_power / 3;
+        let remainder = total_power % 3;
+        quotient * 2 + match remainder {
+            0 => 0,
+            1 => 1,
+            _ => 2,
+        }
     }
 
     pub fn has_quorum(&self) -> bool {
-        self.total_power > 0 && self.signed_power * 3 >= self.total_power * 2
+        self.total_power > 0
+            && self.signed_power <= self.total_power
+            && self.signed_power >= Self::required_power(self.total_power)
     }
 
     pub fn summary(&self) -> String {
@@ -441,6 +449,32 @@ mod tests {
         assert_eq!(QuorumCertificate::required_power(4), 3);
         assert_eq!(QuorumCertificate::required_power(7), 5);
         assert_eq!(QuorumCertificate::required_power(1), 1);
+    }
+
+    #[test]
+    fn quorum_arithmetic_handles_u64_max_without_overflow() {
+        let required = QuorumCertificate::required_power(u64::MAX);
+        assert_eq!(required, 12_297_829_382_473_034_410);
+        let certificate = QuorumCertificate {
+            height: 1,
+            block_hash: [1u8; 32],
+            voters: vec![1],
+            signed_power: required,
+            total_power: u64::MAX,
+        };
+        assert!(certificate.has_quorum());
+    }
+
+    #[test]
+    fn quorum_rejects_signed_power_above_total_power() {
+        let certificate = QuorumCertificate {
+            height: 1,
+            block_hash: [1u8; 32],
+            voters: vec![1],
+            signed_power: 4,
+            total_power: 3,
+        };
+        assert!(!certificate.has_quorum());
     }
 
     #[test]
