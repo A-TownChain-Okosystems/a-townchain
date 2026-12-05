@@ -25,7 +25,7 @@ use atc_exec_admission::{
 };
 use atc_node::bootstrap::Genesis;
 use atc_node::chain::Chain;
-use atc_vm::artifact::{Artifact, ArtifactError, GENERATION_V1, HASH_LEN};
+use atc_vm::artifact::{Artifact, ArtifactError, GENERATION_V2, HASH_LEN};
 use atc_vm::context::ChainContext;
 use atc_vm::envelope::{Envelope, EnvelopeError};
 use atc_vm::vm::{Op, Vm, VmError};
@@ -251,7 +251,7 @@ impl System {
         let translation = backend::translate(&compiled).map_err(SystemError::Backend)?;
 
         let artifact =
-            Artifact::new(GENERATION_V1, translation.ops).map_err(SystemError::Artifact)?;
+            Artifact::new(GENERATION_V2, translation.ops).map_err(SystemError::Artifact)?;
         let artifact_bytes = artifact.to_bytes();
         let code_hash = artifact.hash();
 
