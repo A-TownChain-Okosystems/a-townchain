@@ -15,6 +15,6 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "lucide-react": "^1.61",
-    "motion": "^14"
+    "motion": "^15"
   }
 }
