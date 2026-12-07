@@ -12,13 +12,13 @@
   "dependencies": {
     "react": "^19.2",
     "react-dom": "^19.2",
-    "next": "^16",
-    "typescript": "^7"
+    "next": "^16"
   },
   "devDependencies": {
     "@types/node": "^26",
     "@types/jest": "^30",
     "jest": "^30",
-    "ts-jest": "^29"
+    "ts-jest": "^29",
+    "typescript": "^6.0.3"
   }
 }
