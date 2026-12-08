@@ -67,6 +67,43 @@ jobs:
           git add components/vm modules/atc-governance components/node components/sdk components/mining
           git commit -m "style: apply rustfmt to canonical blockchain crates"
           git push origin HEAD:fix/canonical-rustfmt-39-files
+
+  lockfile-sync:
+    name: Generate canonical workspace lockfile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout dedicated lockfile branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/root-cargo-lock-workspace-sync
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Resolve canonical workspace metadata
+        run: cargo metadata --manifest-path Cargo.toml --format-version 1 > /tmp/cargo-metadata.json
+      - name: Validate generated lockfile diff
+        run: |
+          git diff --check
+          git diff --stat -- Cargo.lock
+          git diff -- Cargo.lock > canonical-lockfile.patch
+      - name: Commit Cargo-generated lockfile only
+        run: |
+          if git diff --quiet -- Cargo.lock; then
+            echo "Cargo.lock already matches the workspace."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Cargo.lock
+          git commit -m "build: sync root Cargo.lock with workspace members"
+          git push origin HEAD:fix/root-cargo-lock-workspace-sync
+      - name: Upload lockfile diff
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: canonical-cargo-lockfile-diff
+          path: canonical-lockfile.patch
+          if-no-files-found: ignore
+
   package-validation:
     name: ${{ matrix.package }}
     runs-on: ubuntu-latest
