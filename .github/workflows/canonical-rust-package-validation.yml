@@ -163,6 +163,8 @@ jobs:
           git rev-parse HEAD
           rustc --version
           cargo --version
+      - name: Validate resolved workspace lock
+        run: cargo metadata --manifest-path Cargo.toml --format-version 1 --locked > /tmp/cargo-metadata.json
       - name: Rust formatting gate
         run: cargo fmt --manifest-path "${{ matrix.manifest }}" -- --check
       - name: Compile package with locked workspace
