@@ -9,6 +9,7 @@ on:
       - "components/sdk/**"
       - "components/mining/**"
       - ".github/workflows/canonical-rust-package-validation.yml"
+      - "Cargo.lock"
   push:
     branches: [main]
     paths:
@@ -18,6 +19,7 @@ on:
       - "components/sdk/**"
       - "components/mining/**"
       - ".github/workflows/canonical-rust-package-validation.yml"
+      - "Cargo.lock"
   workflow_dispatch:
 
 permissions:
@@ -103,6 +105,21 @@ jobs:
           name: canonical-cargo-lockfile-diff
           path: canonical-lockfile.patch
           if-no-files-found: ignore
+
+  lockfile-validation:
+    name: Validate root lockfile with locked Cargo
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact PR source
+        uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Validate resolved workspace lock
+        run: cargo metadata --manifest-path Cargo.toml --format-version 1 --locked > /tmp/cargo-metadata.json
+      - name: Check Node with locked dependencies
+        run: cargo check --locked --manifest-path components/node/Cargo.toml --all-targets
+      - name: Check Mining with locked dependencies
+        run: cargo check --locked --manifest-path components/mining/Cargo.toml --all-targets
 
   package-validation:
     name: ${{ matrix.package }}
