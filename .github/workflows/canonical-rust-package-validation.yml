@@ -3,23 +3,25 @@ name: Canonical Rust Package Validation
 on:
   pull_request:
     paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "components/vm/**"
       - "modules/atc-governance/**"
       - "components/node/**"
       - "components/sdk/**"
       - "components/mining/**"
       - ".github/workflows/canonical-rust-package-validation.yml"
-      - "Cargo.lock"
   push:
     branches: [main]
     paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "components/vm/**"
       - "modules/atc-governance/**"
       - "components/node/**"
       - "components/sdk/**"
       - "components/mining/**"
       - ".github/workflows/canonical-rust-package-validation.yml"
-      - "Cargo.lock"
   workflow_dispatch:
 
 # Validation is read-only. Source remediation is performed in separate reviewed PRs.
