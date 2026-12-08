@@ -1,0 +1,78 @@
+name: Canonical Rust Package Validation
+
+on:
+  pull_request:
+    paths:
+      - "components/vm/**"
+      - "modules/atc-governance/**"
+      - "components/node/**"
+      - "components/sdk/**"
+      - "components/mining/**"
+      - ".github/workflows/canonical-rust-package-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "components/vm/**"
+      - "modules/atc-governance/**"
+      - "components/node/**"
+      - "components/sdk/**"
+      - "components/mining/**"
+      - ".github/workflows/canonical-rust-package-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canonical-rust-validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  package-validation:
+    name: ${{ matrix.package }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: ATC-VM
+            manifest: components/vm/Cargo.toml
+          - package: ATC-Governance
+            manifest: modules/atc-governance/Cargo.toml
+          - package: ATC-Node
+            manifest: components/node/Cargo.toml
+          - package: ATC-SDK
+            manifest: components/sdk/Cargo.toml
+          - package: ATC-Mining
+            manifest: components/mining/Cargo.toml
+
+    steps:
+      - name: Checkout canonical source
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust with required components
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Report toolchain and package
+        run: |
+          rustc --version
+          cargo --version
+          echo "Package: ${{ matrix.package }}"
+          echo "Manifest: ${{ matrix.manifest }}"
+
+      - name: Rust formatting gate
+        run: cargo fmt --manifest-path "${{ matrix.manifest }}" -- --check
+
+      - name: Compile package
+        run: cargo check --manifest-path "${{ matrix.manifest }}"
+
+      - name: Run package tests
+        run: cargo test --manifest-path "${{ matrix.manifest }}"
+
+      - name: Run Clippy
+        run: cargo clippy --manifest-path "${{ matrix.manifest }}" --all-targets -- -D warnings
+
+      - name: Verify patch whitespace
+        run: git diff --check
