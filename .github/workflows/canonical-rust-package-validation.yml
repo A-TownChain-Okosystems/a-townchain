@@ -121,6 +121,54 @@ jobs:
       - name: Check Mining with locked dependencies
         run: cargo check --locked --manifest-path components/mining/Cargo.toml --all-targets
 
+  combined-source-validation:
+    name: ${{ matrix.package }} combined source acceptance
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: ATC-VM
+            manifest: components/vm/Cargo.toml
+          - package: ATC-Governance
+            manifest: modules/atc-governance/Cargo.toml
+          - package: ATC-Node
+            manifest: components/node/Cargo.toml
+          - package: ATC-SDK
+            manifest: components/sdk/Cargo.toml
+          - package: ATC-Mining
+            manifest: components/mining/Cargo.toml
+    steps:
+      - name: Checkout validation integration branch
+        uses: actions/checkout@v4
+        with:
+          ref: validation/canonical-rust-packages-combined
+          fetch-depth: 0
+      - name: Compose isolated candidate source changes
+        run: |
+          set -euo pipefail
+          git fetch origin fix/canonical-rustfmt-39-files fix/root-cargo-lock-workspace-sync
+          git merge --no-edit --no-ff origin/fix/canonical-rustfmt-39-files
+          git merge --no-edit --no-ff origin/fix/root-cargo-lock-workspace-sync
+          echo "INTEGRATION_SOURCE_SHA=$(git rev-parse HEAD)"
+      - name: Install stable Rust with required components
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Record toolchain and exact integration source
+        run: |
+          git rev-parse HEAD
+          rustc --version
+          cargo --version
+      - name: Rust formatting gate
+        run: cargo fmt --manifest-path "${{ matrix.manifest }}" -- --check
+      - name: Compile package with locked workspace
+        run: cargo check --locked --manifest-path "${{ matrix.manifest }}" --all-targets
+      - name: Run package tests with locked workspace
+        run: cargo test --locked --manifest-path "${{ matrix.manifest }}" --all-targets
+      - name: Run Clippy
+        run: cargo clippy --locked --manifest-path "${{ matrix.manifest }}" --all-targets
+
   package-validation:
     name: ${{ matrix.package }}
     runs-on: ubuntu-latest
