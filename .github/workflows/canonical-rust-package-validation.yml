@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: canonical-rust-validation-${{ github.workflow }}-${{ github.ref }}
@@ -33,8 +33,10 @@ jobs:
     name: Generate formatting-only patch
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout canonical source
+      - name: Checkout dedicated formatting branch
         uses: actions/checkout@v4
+        with:
+          ref: fix/canonical-rustfmt-39-files
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -50,17 +52,21 @@ jobs:
             components/mining/Cargo.toml; do
             cargo fmt --manifest-path "$manifest"
           done
-      - name: Create formatting-only patch
+      - name: Validate formatting-only diff
         run: |
           git diff --check
-          git diff --binary > canonical-rustfmt.patch
-          test -s canonical-rustfmt.patch
-      - name: Upload formatting patch
-        uses: actions/upload-artifact@v4
-        with:
-          name: canonical-rustfmt-patch
-          path: canonical-rustfmt.patch
-          if-no-files-found: error
+          git diff --stat
+      - name: Commit and push formatting-only source changes
+        run: |
+          if git diff --quiet; then
+            echo "Formatting branch already matches rustfmt; no commit required."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add components/vm modules/atc-governance components/node components/sdk components/mining
+          git commit -m "style: apply rustfmt to canonical blockchain crates"
+          git push origin HEAD:fix/canonical-rustfmt-39-files
   package-validation:
     name: ${{ matrix.package }}
     runs-on: ubuntu-latest
