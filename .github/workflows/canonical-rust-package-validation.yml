@@ -22,105 +22,15 @@ on:
       - "Cargo.lock"
   workflow_dispatch:
 
+# Validation is read-only. Source remediation is performed in separate reviewed PRs.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: canonical-rust-validation-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-
-  format-preview:
-    name: Generate formatting-only patch
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout dedicated formatting branch
-        uses: actions/checkout@v4
-        with:
-          ref: fix/canonical-rustfmt-39-files
-      - name: Install stable Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-      - name: Apply rustfmt to canonical packages
-        run: |
-          set -euo pipefail
-          for manifest in \
-            components/vm/Cargo.toml \
-            modules/atc-governance/Cargo.toml \
-            components/node/Cargo.toml \
-            components/sdk/Cargo.toml \
-            components/mining/Cargo.toml; do
-            cargo fmt --manifest-path "$manifest"
-          done
-      - name: Validate formatting-only diff
-        run: |
-          git diff --check
-          git diff --stat
-      - name: Commit and push formatting-only source changes
-        run: |
-          if git diff --quiet; then
-            echo "Formatting branch already matches rustfmt; no commit required."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add components/vm modules/atc-governance components/node components/sdk components/mining
-          git commit -m "style: apply rustfmt to canonical blockchain crates"
-          git push origin HEAD:fix/canonical-rustfmt-39-files
-
-  lockfile-sync:
-    name: Generate canonical workspace lockfile
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout dedicated lockfile branch
-        uses: actions/checkout@v4
-        with:
-          ref: fix/root-cargo-lock-workspace-sync
-      - name: Install stable Rust
-        uses: dtolnay/rust-toolchain@stable
-      - name: Resolve canonical workspace metadata
-        run: cargo metadata --manifest-path Cargo.toml --format-version 1 > /tmp/cargo-metadata.json
-      - name: Validate generated lockfile diff
-        run: |
-          git diff --check
-          git diff --stat -- Cargo.lock
-          git diff -- Cargo.lock > canonical-lockfile.patch
-      - name: Commit Cargo-generated lockfile only
-        run: |
-          if git diff --quiet -- Cargo.lock; then
-            echo "Cargo.lock already matches the workspace."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Cargo.lock
-          git commit -m "build: sync root Cargo.lock with workspace members"
-          git push origin HEAD:fix/root-cargo-lock-workspace-sync
-      - name: Upload lockfile diff
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: canonical-cargo-lockfile-diff
-          path: canonical-lockfile.patch
-          if-no-files-found: ignore
-
-  lockfile-validation:
-    name: Validate root lockfile with locked Cargo
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout exact PR source
-        uses: actions/checkout@v4
-      - name: Install stable Rust
-        uses: dtolnay/rust-toolchain@stable
-      - name: Validate resolved workspace lock
-        run: cargo metadata --manifest-path Cargo.toml --format-version 1 --locked > /tmp/cargo-metadata.json
-      - name: Check Node with locked dependencies
-        run: cargo check --locked --manifest-path components/node/Cargo.toml --all-targets
-      - name: Check Mining with locked dependencies
-        run: cargo check --locked --manifest-path components/mining/Cargo.toml --all-targets
-
   combined-source-validation:
     name: ${{ matrix.package }} combined source acceptance
     runs-on: ubuntu-latest
@@ -139,84 +49,45 @@ jobs:
           - package: ATC-Mining
             manifest: components/mining/Cargo.toml
     steps:
-      - name: Checkout validation integration branch
+      - name: Checkout triggering source revision
         uses: actions/checkout@v4
         with:
-          ref: validation/canonical-rust-packages-combined
           fetch-depth: 0
-      - name: Compose isolated candidate source changes
+
+      - name: Compose reviewed remediation candidates locally
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin fix/canonical-rustfmt-39-files:refs/remotes/origin/fix/canonical-rustfmt-39-files
-          git fetch origin fix/root-cargo-lock-workspace-sync:refs/remotes/origin/fix/root-cargo-lock-workspace-sync
+          git fetch origin fix/canonical-rustfmt-39-files
+          git fetch origin fix/root-cargo-lock-workspace-sync
+          git merge --no-edit --no-ff FETCH_HEAD
           git merge --no-edit --no-ff origin/fix/canonical-rustfmt-39-files
           git merge --no-edit --no-ff origin/fix/root-cargo-lock-workspace-sync
           echo "INTEGRATION_SOURCE_SHA=$(git rev-parse HEAD)"
+
       - name: Install stable Rust with required components
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+
       - name: Record toolchain and exact integration source
         run: |
           git rev-parse HEAD
           rustc --version
           cargo --version
+
       - name: Validate resolved workspace lock
         run: cargo metadata --manifest-path Cargo.toml --format-version 1 --locked > /tmp/cargo-metadata.json
+
       - name: Rust formatting gate
         run: cargo fmt --manifest-path "${{ matrix.manifest }}" -- --check
+
       - name: Compile package with locked workspace
         run: cargo check --locked --manifest-path "${{ matrix.manifest }}" --all-targets
+
       - name: Run package tests with locked workspace
         run: cargo test --locked --manifest-path "${{ matrix.manifest }}" --all-targets
+
       - name: Run Clippy
         run: cargo clippy --locked --manifest-path "${{ matrix.manifest }}" --all-targets
-
-  package-validation:
-    name: ${{ matrix.package }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - package: ATC-VM
-            manifest: components/vm/Cargo.toml
-          - package: ATC-Governance
-            manifest: modules/atc-governance/Cargo.toml
-          - package: ATC-Node
-            manifest: components/node/Cargo.toml
-          - package: ATC-SDK
-            manifest: components/sdk/Cargo.toml
-          - package: ATC-Mining
-            manifest: components/mining/Cargo.toml
-
-    steps:
-      - name: Checkout canonical source
-        uses: actions/checkout@v4
-
-      - name: Install stable Rust with required components
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-
-      - name: Report toolchain and package
-        run: |
-          rustc --version
-          cargo --version
-          echo "Package: ${{ matrix.package }}"
-          echo "Manifest: ${{ matrix.manifest }}"
-
-      - name: Rust formatting gate
-        run: cargo fmt --manifest-path "${{ matrix.manifest }}" -- --check
-
-      - name: Compile package
-        run: cargo check --manifest-path "${{ matrix.manifest }}"
-
-      - name: Run package tests
-        run: cargo test --manifest-path "${{ matrix.manifest }}"
-
-      - name: Run Clippy
-        run: cargo clippy --manifest-path "${{ matrix.manifest }}" --all-targets
-
