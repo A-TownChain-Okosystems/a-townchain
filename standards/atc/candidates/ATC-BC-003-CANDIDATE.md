@@ -2,6 +2,7 @@
 
 **Status:** KANDIDAT · nicht normativ · **ändert ATC-BC-001 und ATC-BC-002 nicht**
 **Datum:** 2026-12-08 · **Bezugsstand:** `a-townchain` main `bd79758`, frischer Klon
+**Nachtrag 08.12.2026:** Die fünf offenen Punkte O-1 bis O-5 sind entschieden, siehe `docs/decisions/AD-VM-INTEGER-SEMANTICS-001.md`. Dieses Dokument bleibt als Begründungsstand stehen und entscheidet weiterhin nichts.
 **Geltung nach** Ratifizierung in `atc-standards`
 **Kein Code, keine Implementierungsfreigabe.** Dieses Dokument entscheidet nichts.
 
