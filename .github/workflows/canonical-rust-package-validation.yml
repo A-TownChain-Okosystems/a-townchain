@@ -147,7 +147,10 @@ jobs:
       - name: Compose isolated candidate source changes
         run: |
           set -euo pipefail
-          git fetch origin fix/canonical-rustfmt-39-files fix/root-cargo-lock-workspace-sync
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin fix/canonical-rustfmt-39-files:refs/remotes/origin/fix/canonical-rustfmt-39-files
+          git fetch origin fix/root-cargo-lock-workspace-sync:refs/remotes/origin/fix/root-cargo-lock-workspace-sync
           git merge --no-edit --no-ff origin/fix/canonical-rustfmt-39-files
           git merge --no-edit --no-ff origin/fix/root-cargo-lock-workspace-sync
           echo "INTEGRATION_SOURCE_SHA=$(git rev-parse HEAD)"
