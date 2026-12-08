@@ -10,7 +10,6 @@ on:
       - "components/node/**"
       - "components/sdk/**"
       - "components/mining/**"
-      - ".github/workflows/canonical-rust-package-validation.yml"
   push:
     branches: [main]
     paths:
@@ -21,10 +20,9 @@ on:
       - "components/node/**"
       - "components/sdk/**"
       - "components/mining/**"
-      - ".github/workflows/canonical-rust-package-validation.yml"
   workflow_dispatch:
 
-# Validation is read-only. Source remediation is performed in separate reviewed PRs.
+# Read-only validation. Source remediation remains in separately reviewed PRs.
 permissions:
   contents: read
 
@@ -33,8 +31,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  combined-source-validation:
-    name: ${{ matrix.package }} combined source acceptance
+  package-validation:
+    name: ${{ matrix.package }} validation
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -54,27 +52,16 @@ jobs:
       - name: Checkout triggering source revision
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-
-      - name: Compose reviewed remediation candidates locally
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin fix/canonical-rustfmt-39-files:refs/remotes/origin/fix/canonical-rustfmt-39-files
-          git fetch origin fix/root-cargo-lock-workspace-sync:refs/remotes/origin/fix/root-cargo-lock-workspace-sync
-          git merge --no-edit --no-ff origin/fix/canonical-rustfmt-39-files
-          git merge --no-edit --no-ff origin/fix/root-cargo-lock-workspace-sync
-          echo "INTEGRATION_SOURCE_SHA=$(git rev-parse HEAD)"
+          fetch-depth: 1
 
       - name: Install stable Rust with required components
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
 
-      - name: Record toolchain and exact integration source
+      - name: Record exact source and toolchain
         run: |
-          git rev-parse HEAD
+          echo "SOURCE_SHA=$(git rev-parse HEAD)"
           rustc --version
           cargo --version
 
