@@ -9,6 +9,11 @@ updated: 2026-11-11
 standard: ATC-STD-MD-001
 ---
 
+> **Überholt seit 08.12.2026.** Die Prämisse dieses Entwurfs, die VM laufe bei Überlauf um und
+> Division durch Null sei kein Fehler, ist durch Messung am Stand `bd79758` widerlegt
+> (`vm.rs:350-358`, Tests `vm.rs:622-626`). Maßgeblich ist
+> `docs/decisions/AD-VM-INTEGER-SEMANTICS-001.md`. Diese Datei bleibt als Zeitdokument stehen.
+
 # Ganzzahl-Semantik — Entwurf
 
 **Status: ENTWURF. Dieses Dokument entscheidet nichts.** Es legt die Fragen offen,
