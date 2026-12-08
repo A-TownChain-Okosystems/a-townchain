@@ -22,7 +22,10 @@ impl DiscoveryMessage {
             DiscoveryMessage::Pong { node_id } => format!("PONG {}", node_id),
             DiscoveryMessage::GetPeers => "GET_PEERS".to_string(),
             DiscoveryMessage::PeersResponse { peers } => {
-                let items: Vec<String> = peers.iter().map(|(id, addr)| format!("{}:{}", id, addr)).collect();
+                let items: Vec<String> = peers
+                    .iter()
+                    .map(|(id, addr)| format!("{}:{}", id, addr))
+                    .collect();
                 format!("PEERS {}", items.join(","))
             }
         }
@@ -31,10 +34,14 @@ impl DiscoveryMessage {
     pub fn parse(s: &str) -> Result<Self, String> {
         let trimmed = s.trim();
         if let Some(rest) = trimmed.strip_prefix("PING ") {
-            let id: u64 = rest.parse().map_err(|e| format!("Ungueltige Ping ID: {}", e))?;
+            let id: u64 = rest
+                .parse()
+                .map_err(|e| format!("Ungueltige Ping ID: {}", e))?;
             Ok(DiscoveryMessage::Ping { node_id: id })
         } else if let Some(rest) = trimmed.strip_prefix("PONG ") {
-            let id: u64 = rest.parse().map_err(|e| format!("Ungueltige Pong ID: {}", e))?;
+            let id: u64 = rest
+                .parse()
+                .map_err(|e| format!("Ungueltige Pong ID: {}", e))?;
             Ok(DiscoveryMessage::Pong { node_id: id })
         } else if trimmed == "GET_PEERS" {
             Ok(DiscoveryMessage::GetPeers)
@@ -44,12 +51,16 @@ impl DiscoveryMessage {
             }
             let mut peers = Vec::new();
             for item in rest.split(',') {
-                if item.is_empty() { continue; }
+                if item.is_empty() {
+                    continue;
+                }
                 let parts: Vec<&str> = item.splitn(2, ':').collect();
                 if parts.len() != 2 {
                     return Err(format!("Ungueltiges Peer-Format: {}", item));
                 }
-                let id: u64 = parts[0].parse().map_err(|e| format!("Ungueltige Peer ID: {}", e))?;
+                let id: u64 = parts[0]
+                    .parse()
+                    .map_err(|e| format!("Ungueltige Peer ID: {}", e))?;
                 peers.push((id, parts[1].to_string()));
             }
             Ok(DiscoveryMessage::PeersResponse { peers })
@@ -98,9 +109,9 @@ impl PeerDiscovery {
 
     pub fn handle_message(&mut self, msg: DiscoveryMessage) -> Option<DiscoveryMessage> {
         match msg {
-            DiscoveryMessage::Ping { node_id } => {
-                Some(DiscoveryMessage::Pong { node_id: self.node_id })
-            }
+            DiscoveryMessage::Ping { node_id } => Some(DiscoveryMessage::Pong {
+                node_id: self.node_id,
+            }),
             DiscoveryMessage::GetPeers => {
                 let mut all = vec![(self.node_id, self.self_addr.clone())];
                 all.extend(self.known_peers.clone());
@@ -119,7 +130,8 @@ impl PeerDiscovery {
     pub fn exchange_peers(&mut self, target_addr: &str) -> Result<usize, String> {
         let mut stream = TcpStream::connect(target_addr)
             .map_err(|e| format!("Verbindung zu Seed {} fehlgeschlagen: {}", target_addr, e))?;
-        stream.set_read_timeout(Some(Duration::from_secs(3)))
+        stream
+            .set_read_timeout(Some(Duration::from_secs(3)))
             .map_err(|e| format!("Timeout-Fehler: {}", e))?;
 
         let req = DiscoveryMessage::GetPeers.serialize();
@@ -127,7 +139,9 @@ impl PeerDiscovery {
 
         let mut reader = BufReader::new(stream);
         let mut line = String::new();
-        reader.read_line(&mut line).map_err(|e| format!("Empfangs-Fehler: {}", e))?;
+        reader
+            .read_line(&mut line)
+            .map_err(|e| format!("Empfangs-Fehler: {}", e))?;
 
         let msg = DiscoveryMessage::parse(&line)?;
         let before = self.known_peers.len();
@@ -175,9 +189,15 @@ mod tests {
     #[test]
     fn register_peer_duplikat_und_self_exclusion() {
         let mut disc = PeerDiscovery::new(10, "127.0.0.1:8000");
-        assert!(!disc.register_peer(10, "127.0.0.1:8000"), "Selbst-Ausschluss erfordert false");
+        assert!(
+            !disc.register_peer(10, "127.0.0.1:8000"),
+            "Selbst-Ausschluss erfordert false"
+        );
         assert!(disc.register_peer(11, "127.0.0.1:8001"));
-        assert!(!disc.register_peer(11, "127.0.0.1:8001"), "Duplikat muss abgewiesen werden");
+        assert!(
+            !disc.register_peer(11, "127.0.0.1:8001"),
+            "Duplikat muss abgewiesen werden"
+        );
         assert_eq!(disc.known_peers().len(), 1);
     }
 
@@ -196,7 +216,10 @@ mod tests {
             assert_eq!(msg, DiscoveryMessage::GetPeers);
 
             let resp = DiscoveryMessage::PeersResponse {
-                peers: vec![(100, "127.0.0.1:9000".into()), (101, "127.0.0.1:9001".into())],
+                peers: vec![
+                    (100, "127.0.0.1:9000".into()),
+                    (101, "127.0.0.1:9001".into()),
+                ],
             };
             writeln!(stream, "{}", resp.serialize()).unwrap();
         });

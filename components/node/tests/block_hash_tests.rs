@@ -40,5 +40,8 @@ fn hoehen_ergeben_verschiedene_hashes() {
     let mut c = Chain::from_genesis(&Genesis::devnet());
     let h1 = c.produce("gleich").unwrap();
     let h2 = c.produce("gleich").unwrap();
-    assert_ne!(h1, h2, "gleicher Payload auf anderer Hoehe muss anderen Hash ergeben");
+    assert_ne!(
+        h1, h2,
+        "gleicher Payload auf anderer Hoehe muss anderen Hash ergeben"
+    );
 }

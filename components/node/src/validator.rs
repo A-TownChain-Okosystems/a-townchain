@@ -37,7 +37,9 @@ pub struct ValidatorSet {
 
 impl ValidatorSet {
     pub fn new() -> Self {
-        ValidatorSet { validators: Vec::new() }
+        ValidatorSet {
+            validators: Vec::new(),
+        }
     }
 
     pub fn add(&mut self, val: Validator) -> Result<(), String> {
@@ -65,7 +67,10 @@ impl ValidatorSet {
     }
 
     pub fn total_voting_power(&self) -> u64 {
-        self.active_validators().iter().map(|v| v.voting_power).sum()
+        self.active_validators()
+            .iter()
+            .map(|v| v.voting_power)
+            .sum()
     }
 
     /// Deterministische Proposer-Auswahl fuer eine gegebenen Blockhoehe (Weighted Round Robin)
@@ -214,8 +219,20 @@ mod tests {
         let (sk1, pk1) = keypair(1);
         let (sk2, pk2) = keypair(2);
         let mut set = ValidatorSet::new();
-        set.add(Validator { id: 1, pubkey: pk1, voting_power: 10, is_active: true }).unwrap();
-        set.add(Validator { id: 2, pubkey: pk2, voting_power: 20, is_active: true }).unwrap();
+        set.add(Validator {
+            id: 1,
+            pubkey: pk1,
+            voting_power: 10,
+            is_active: true,
+        })
+        .unwrap();
+        set.add(Validator {
+            id: 2,
+            pubkey: pk2,
+            voting_power: 20,
+            is_active: true,
+        })
+        .unwrap();
         (set, sk1, sk2)
     }
 
@@ -223,8 +240,22 @@ mod tests {
     fn validator_set_add_und_duplikat() {
         let mut set = ValidatorSet::new();
         let (_, pk1) = keypair(1);
-        assert!(set.add(Validator { id: 1, pubkey: pk1.clone(), voting_power: 5, is_active: true }).is_ok());
-        assert!(set.add(Validator { id: 1, pubkey: pk1, voting_power: 5, is_active: true }).is_err());
+        assert!(set
+            .add(Validator {
+                id: 1,
+                pubkey: pk1.clone(),
+                voting_power: 5,
+                is_active: true
+            })
+            .is_ok());
+        assert!(set
+            .add(Validator {
+                id: 1,
+                pubkey: pk1,
+                voting_power: 5,
+                is_active: true
+            })
+            .is_err());
     }
 
     #[test]
@@ -267,7 +298,7 @@ mod tests {
     fn proposal_fremdschluessel_abgelehnt() {
         let (set, _, sk2) = setup_val_set();
         let proposer = set.select_proposer(0).unwrap().clone(); // ID 1
-        // Signatur mit fremdem Schluessel (ID 2), aber als ID 1 deklariert
+                                                                // Signatur mit fremdem Schluessel (ID 2), aber als ID 1 deklariert
         let digest = proposal_digest(0, 1, 555);
         let sig = Secp256k1::new().sign_ecdsa(SecpMessage::from_digest(digest), &sk2);
         let forged = ValidatorProposal {
@@ -279,13 +310,21 @@ mod tests {
         assert!(forged.verify(&set).is_err());
         // Kontrolle: korrekter Schluessel wird akzeptiert
         let ok = ValidatorProposal::create(0, &proposer, 555, &sk2).unwrap();
-        assert!(ok.verify(&set).is_err(), "ID 2 darf Hoehe 0 nicht signieren");
+        assert!(
+            ok.verify(&set).is_err(),
+            "ID 2 darf Hoehe 0 nicht signieren"
+        );
     }
 
     #[test]
     fn proposal_inaktiver_validator_abgelehnt() {
         let (sk, pk) = keypair(3);
-        let v = Validator { id: 1, pubkey: pk, voting_power: 10, is_active: false };
+        let v = Validator {
+            id: 1,
+            pubkey: pk,
+            voting_power: 10,
+            is_active: false,
+        };
         assert!(ValidatorProposal::create(0, &v, 1234, &sk).is_err());
     }
 }

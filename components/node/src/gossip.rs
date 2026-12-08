@@ -56,16 +56,28 @@ pub fn serve_gossip(addr: &str, kette: Arc<Mutex<Chain>>) -> std::io::Result<()>
             }
         };
         if befehl == "STATUS" {
-            writeln!(s, "{} {}", k.height(), crate::chain::hash_hex(&k.best_hash()))?;
+            writeln!(
+                s,
+                "{} {}",
+                k.height(),
+                crate::chain::hash_hex(&k.best_hash())
+            )?;
         } else if let Some(rest) = befehl.strip_prefix("BLOCKS ") {
-            let from: usize = rest
-                .trim()
-                .parse()
-                .map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidInput, "invalid BLOCKS offset"))?;
+            let from: usize = rest.trim().parse().map_err(|_| {
+                std::io::Error::new(std::io::ErrorKind::InvalidInput, "invalid BLOCKS offset")
+            })?;
             let teile: Vec<String> = k
                 .blocks_from(from)
                 .iter()
-                .map(|b| format!("{}|{}|{}|{}", b.height, crate::chain::hash_hex(&b.prev_hash), b.payload, crate::chain::hash_hex(&b.hash)))
+                .map(|b| {
+                    format!(
+                        "{}|{}|{}|{}",
+                        b.height,
+                        crate::chain::hash_hex(&b.prev_hash),
+                        b.payload,
+                        crate::chain::hash_hex(&b.hash)
+                    )
+                })
                 .collect();
             writeln!(s, "{}", teile.join(";"))?;
         } else {
@@ -76,13 +88,19 @@ pub fn serve_gossip(addr: &str, kette: Arc<Mutex<Chain>>) -> std::io::Result<()>
 }
 
 fn peer_antwort(peer_addr: &str, befehl: &str) -> Result<String, String> {
-    let mut s = TcpStream::connect(peer_addr)
-        .map_err(|e| format!("connect {}: {}", peer_addr, e))?;
+    let mut s =
+        TcpStream::connect(peer_addr).map_err(|e| format!("connect {}: {}", peer_addr, e))?;
     s.set_read_timeout(Some(Duration::from_secs(5)))
         .map_err(|e| format!("timeout: {}", e))?;
-    s.write_all(format!("{}
-", befehl).as_bytes())
-        .map_err(|e| format!("send: {}", e))?;
+    s.write_all(
+        format!(
+            "{}
+",
+            befehl
+        )
+        .as_bytes(),
+    )
+    .map_err(|e| format!("send: {}", e))?;
     let mut line = String::new();
     BufReader::new(s)
         .read_line(&mut line)
@@ -108,7 +126,11 @@ pub fn sync_pull(
         return Ok(SyncReport {
             adopted: false,
             neue_hoehe: kette.height(),
-            grund: format!("Peer-Hoehe {} <= eigene Hoehe {}", peer_hoehe, kette.height()),
+            grund: format!(
+                "Peer-Hoehe {} <= eigene Hoehe {}",
+                peer_hoehe,
+                kette.height()
+            ),
         });
     }
     let daten = peer_antwort(peer_addr, "BLOCKS 0")?;
@@ -131,7 +153,11 @@ pub fn sync_pull(
         "adoptiert von {} (Hoehe {} -> {}) nach Payload-Pruefung",
         peer_addr, vorher, neue_hoehe
     );
-    Ok(SyncReport { adopted: true, neue_hoehe, grund })
+    Ok(SyncReport {
+        adopted: true,
+        neue_hoehe,
+        grund,
+    })
 }
 
 #[cfg(test)]
@@ -219,10 +245,19 @@ mod tests {
 
         let mut b = Chain::from_genesis(&g);
         assert_eq!(b.height(), 0);
-        let rep = sync_pull(&mut b, &format!("127.0.0.1:{}", port), Some(&crate::gossip::test_support::Annehmen)).expect("sync fehlgeschlagen");
+        let rep = sync_pull(
+            &mut b,
+            &format!("127.0.0.1:{}", port),
+            Some(&crate::gossip::test_support::Annehmen),
+        )
+        .expect("sync fehlgeschlagen");
         assert!(rep.adopted, "Adoption erwartet: {}", rep.grund);
         assert_eq!(b.height(), 3);
-        assert_eq!(b.best_hash(), ziel, "uebernommene Kette muss identisch sein");
+        assert_eq!(
+            b.best_hash(),
+            ziel,
+            "uebernommene Kette muss identisch sein"
+        );
         assert!(b.verify().is_ok());
     }
 
@@ -234,8 +269,17 @@ mod tests {
         let mut b = Chain::from_genesis(&g);
         b.produce("eigener-block").expect("produce b");
         let alt = b.best_hash();
-        let rep = sync_pull(&mut b, &format!("127.0.0.1:{}", port), Some(&crate::gossip::test_support::Annehmen)).expect("sync fehlgeschlagen");
-        assert!(!rep.adopted, "kuerzerer Peer darf nicht adoptieren: {}", rep.grund);
+        let rep = sync_pull(
+            &mut b,
+            &format!("127.0.0.1:{}", port),
+            Some(&crate::gossip::test_support::Annehmen),
+        )
+        .expect("sync fehlgeschlagen");
+        assert!(
+            !rep.adopted,
+            "kuerzerer Peer darf nicht adoptieren: {}",
+            rep.grund
+        );
         assert_eq!(b.best_hash(), alt, "eigene Kette unangetastet");
     }
 
@@ -246,7 +290,10 @@ mod tests {
         let port = listener.local_addr().expect("keine Adresse").port();
         std::thread::spawn(move || {
             for s in listener.incoming() {
-                let mut s = match s { Ok(s) => s, Err(_) => break };
+                let mut s = match s {
+                    Ok(s) => s,
+                    Err(_) => break,
+                };
                 let mut reader = BufReader::new(match s.try_clone() {
                     Ok(stream) => stream,
                     Err(_) => break,
@@ -270,7 +317,11 @@ mod tests {
 
         let g = crate::bootstrap::Genesis::devnet();
         let mut b = Chain::from_genesis(&g);
-        let ergebnis = sync_pull(&mut b, &format!("127.0.0.1:{}", port), Some(&crate::gossip::test_support::Annehmen));
+        let ergebnis = sync_pull(
+            &mut b,
+            &format!("127.0.0.1:{}", port),
+            Some(&crate::gossip::test_support::Annehmen),
+        );
         assert!(ergebnis.is_err(), "gefaelschte Kette muss abgelehnt werden");
         assert_eq!(b.height(), 0, "keine Adoption");
         assert!(b.verify().is_ok(), "eigene Kette bleibt valide");
@@ -286,8 +337,15 @@ mod tests {
 
         let g = crate::bootstrap::Genesis::devnet();
         let mut b = Chain::from_genesis(&g);
-        let ergebnis = sync_pull(&mut b, &format!("127.0.0.1:{}", port), Some(&crate::gossip::test_support::Annehmen));
-        assert!(ergebnis.is_err(), "abweichende Genesis muss abgelehnt werden");
+        let ergebnis = sync_pull(
+            &mut b,
+            &format!("127.0.0.1:{}", port),
+            Some(&crate::gossip::test_support::Annehmen),
+        );
+        assert!(
+            ergebnis.is_err(),
+            "abweichende Genesis muss abgelehnt werden"
+        );
         assert_eq!(b.height(), 0, "keine Adoption");
     }
 
@@ -295,84 +353,89 @@ mod tests {
     fn verbindungsfehler_ehrlich() {
         let g = crate::bootstrap::Genesis::devnet();
         let mut b = Chain::from_genesis(&g);
-        assert!(sync_pull(&mut b, "127.0.0.1:1", Some(&crate::gossip::test_support::Annehmen)).is_err());
+        assert!(sync_pull(
+            &mut b,
+            "127.0.0.1:1",
+            Some(&crate::gossip::test_support::Annehmen)
+        )
+        .is_err());
     }
 }
 
-    /// Ein Peer liefert eine strukturell einwandfreie Kette (Hashes, Hoehen,
-    /// Verkettung, Genesis) — aber mit einer Payload, die kein ausfuehrbarer
-    /// Container ist. Genau der frueher offene Weg (`*kette = kandidat`).
-    #[test]
-    fn manipulierter_peer_mit_gueltigen_hashes_wird_abgewiesen() {
-        use std::net::TcpListener;
+/// Ein Peer liefert eine strukturell einwandfreie Kette (Hashes, Hoehen,
+/// Verkettung, Genesis) — aber mit einer Payload, die kein ausfuehrbarer
+/// Container ist. Genau der frueher offene Weg (`*kette = kandidat`).
+#[test]
+fn manipulierter_peer_mit_gueltigen_hashes_wird_abgewiesen() {
+    use std::net::TcpListener;
 
-        let g = crate::bootstrap::Genesis::devnet();
-        let genesis = Chain::from_genesis(&g).best().clone();
-        let b1 = crate::chain::Block::build_for_test(1, genesis.hash, "state-root-1");
-        let b2 = crate::chain::Block::build_for_test(2, b1.hash, "atcb:41544342");
-        assert_eq!(b2.recompute_hash(), b2.hash, "Hash gueltig");
+    let g = crate::bootstrap::Genesis::devnet();
+    let genesis = Chain::from_genesis(&g).best().clone();
+    let b1 = crate::chain::Block::build_for_test(1, genesis.hash, "state-root-1");
+    let b2 = crate::chain::Block::build_for_test(2, b1.hash, "atcb:41544342");
+    assert_eq!(b2.recompute_hash(), b2.hash, "Hash gueltig");
 
-        let hoehe = 2u64;
-        let best = b2.hash;
-        let bloecke = format!(
-            "{}|{}|{}|{};{}|{}|{}|{}",
-            genesis.height,
-            crate::chain::hash_hex(&genesis.prev_hash),
-            genesis.payload,
-            crate::chain::hash_hex(&genesis.hash),
-            b1.height,
-            crate::chain::hash_hex(&b1.prev_hash),
-            b1.payload,
-            crate::chain::hash_hex(&b1.hash),
-        );
-        let bloecke_alle = format!(
-            "{};{}|{}|{}|{}",
-            bloecke,
-            b2.height,
-            crate::chain::hash_hex(&b2.prev_hash),
-            b2.payload,
-            crate::chain::hash_hex(&b2.hash)
-        );
+    let hoehe = 2u64;
+    let best = b2.hash;
+    let bloecke = format!(
+        "{}|{}|{}|{};{}|{}|{}|{}",
+        genesis.height,
+        crate::chain::hash_hex(&genesis.prev_hash),
+        genesis.payload,
+        crate::chain::hash_hex(&genesis.hash),
+        b1.height,
+        crate::chain::hash_hex(&b1.prev_hash),
+        b1.payload,
+        crate::chain::hash_hex(&b1.hash),
+    );
+    let bloecke_alle = format!(
+        "{};{}|{}|{}|{}",
+        bloecke,
+        b2.height,
+        crate::chain::hash_hex(&b2.prev_hash),
+        b2.payload,
+        crate::chain::hash_hex(&b2.hash)
+    );
 
-        let probe = TcpListener::bind("127.0.0.1:0").expect("probe");
-        let port = probe.local_addr().expect("addr").port();
-        drop(probe);
-        std::thread::spawn(move || {
-            let listener = TcpListener::bind(("127.0.0.1", port)).expect("bind");
-            for stream in listener.incoming() {
-                let mut s = stream.expect("stream");
-                let mut reader = std::io::BufReader::new(s.try_clone().expect("clone"));
-                let mut line = String::new();
-                let _ = reader.read_line(&mut line);
-                let antwort = if line.trim() == "STATUS" {
-                    format!("{} {}", hoehe, crate::chain::hash_hex(&best))
-                } else {
-                    bloecke_alle.clone()
-                };
-                let _ = s.write_all(format!("{}\n", antwort).as_bytes());
-            }
-        });
-        for _ in 0..50 {
-            if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(50));
+    let probe = TcpListener::bind("127.0.0.1:0").expect("probe");
+    let port = probe.local_addr().expect("addr").port();
+    drop(probe);
+    std::thread::spawn(move || {
+        let listener = TcpListener::bind(("127.0.0.1", port)).expect("bind");
+        for stream in listener.incoming() {
+            let mut s = stream.expect("stream");
+            let mut reader = std::io::BufReader::new(s.try_clone().expect("clone"));
+            let mut line = String::new();
+            let _ = reader.read_line(&mut line);
+            let antwort = if line.trim() == "STATUS" {
+                format!("{} {}", hoehe, crate::chain::hash_hex(&best))
+            } else {
+                bloecke_alle.clone()
+            };
+            let _ = s.write_all(format!("{}\n", antwort).as_bytes());
         }
-
-        let mut lokal = Chain::from_genesis(&g);
-        let (hoehe_vorher, hash_vorher) = (lokal.height(), lokal.best_hash());
-        let ergebnis = sync_pull(
-            &mut lokal,
-            &format!("127.0.0.1:{}", port),
-            Some(&test_support::NurDaten),
-        );
-        assert!(ergebnis.is_err(), "Adoption muss verweigert werden");
-        assert_eq!(lokal.height(), hoehe_vorher, "Hoehe unveraendert");
-        assert_eq!(lokal.best_hash(), hash_vorher, "Best-Hash unveraendert");
-        lokal.verify().expect("lokale Kette bleibt gueltig");
-
-        // Und ohne Validator ebenso wenig — fail-closed, nicht "permissiv".
-        let ergebnis = sync_pull(&mut lokal, &format!("127.0.0.1:{}", port), None);
-        assert!(ergebnis.is_err(), "ohne Validator keine Adoption");
-        assert_eq!(lokal.height(), hoehe_vorher);
+    });
+    for _ in 0..50 {
+        if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
     }
+
+    let mut lokal = Chain::from_genesis(&g);
+    let (hoehe_vorher, hash_vorher) = (lokal.height(), lokal.best_hash());
+    let ergebnis = sync_pull(
+        &mut lokal,
+        &format!("127.0.0.1:{}", port),
+        Some(&test_support::NurDaten),
+    );
+    assert!(ergebnis.is_err(), "Adoption muss verweigert werden");
+    assert_eq!(lokal.height(), hoehe_vorher, "Hoehe unveraendert");
+    assert_eq!(lokal.best_hash(), hash_vorher, "Best-Hash unveraendert");
+    lokal.verify().expect("lokale Kette bleibt gueltig");
+
+    // Und ohne Validator ebenso wenig — fail-closed, nicht "permissiv".
+    let ergebnis = sync_pull(&mut lokal, &format!("127.0.0.1:{}", port), None);
+    assert!(ergebnis.is_err(), "ohne Validator keine Adoption");
+    assert_eq!(lokal.height(), hoehe_vorher);
+}

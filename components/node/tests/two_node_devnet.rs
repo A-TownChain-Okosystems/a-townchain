@@ -16,7 +16,10 @@ impl atc_node::import::ContainerValidator for DevnetValidator {
         payload: &str,
     ) -> Result<(), atc_node::import::PayloadRejection> {
         if payload.starts_with("atcb:") || payload.starts_with("ATCB") {
-            Err(atc_node::import::PayloadRejection::new("block_payload", "P-002"))
+            Err(atc_node::import::PayloadRejection::new(
+                "block_payload",
+                "P-002",
+            ))
         } else {
             Ok(())
         }
@@ -25,21 +28,31 @@ impl atc_node::import::ContainerValidator for DevnetValidator {
 
 fn start_node() -> (u16, String) {
     let g = Genesis::devnet();
-    let (peers, boot_hash) = devnet_boot(&g, &[(1, "atc-node-1".into()), (2, "atc-node-2".into())]).expect("devnet_boot fehlgeschlagen");
+    let (peers, boot_hash) = devnet_boot(&g, &[(1, "atc-node-1".into()), (2, "atc-node-2".into())])
+        .expect("devnet_boot fehlgeschlagen");
     let state = DevnetRpc::from_state(&g, &peers);
     let probe = std::net::TcpListener::bind("127.0.0.1:0").expect("probe fehlgeschlagen");
     let port = probe.local_addr().unwrap().port();
     drop(probe);
     let addr = format!("127.0.0.1:{}", port);
-    std::thread::spawn(move || { let _ = serve(&addr, state); });
+    std::thread::spawn(move || {
+        let _ = serve(&addr, state);
+    });
     (port, atc_node::chain::hash_hex(&boot_hash))
 }
 
 fn query(port: u16, cmd: &str) -> String {
     for _ in 0..50 {
         if let Ok(mut s) = TcpStream::connect(("127.0.0.1", port)) {
-            s.write_all(format!("{}
-", cmd).as_bytes()).unwrap();
+            s.write_all(
+                format!(
+                    "{}
+",
+                    cmd
+                )
+                .as_bytes(),
+            )
+            .unwrap();
             let mut line = String::new();
             BufReader::new(s).read_line(&mut line).unwrap();
             return line.trim().to_string();
@@ -67,7 +80,10 @@ fn zwei_ketten_gleiche_genesis_gleiche_bloecke() {
     let g = Genesis::devnet();
     let mut k1 = atc_node::chain::Chain::from_genesis(&g);
     let mut k2 = atc_node::chain::Chain::from_genesis(&g);
-    for p in ["tx-a", "tx-b", "tx-c"] { k1.produce(p).unwrap(); k2.produce(p).unwrap(); }
+    for p in ["tx-a", "tx-b", "tx-c"] {
+        k1.produce(p).unwrap();
+        k2.produce(p).unwrap();
+    }
     assert_eq!(k1.best_hash(), k2.best_hash());
     assert_eq!(k1.height(), 3);
     assert!(k1.verify().is_ok());
@@ -78,17 +94,31 @@ fn zwei_ketten_gleiche_genesis_gleiche_bloecke() {
 fn zwei_nodes_syncen_kette_ueber_gossip() {
     let g = Genesis::devnet();
     let mut a = atc_node::chain::Chain::from_genesis(&g);
-    for p in ["tx-1", "tx-2", "tx-3", "tx-4"] { a.produce(p).unwrap(); }
+    for p in ["tx-1", "tx-2", "tx-3", "tx-4"] {
+        a.produce(p).unwrap();
+    }
     let ziel = a.best_hash();
     let shared = std::sync::Arc::new(std::sync::Mutex::new(a));
     let handler = std::sync::Arc::clone(&shared);
     let probe = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = probe.local_addr().unwrap().port();
     drop(probe);
-    std::thread::spawn(move || { let _ = atc_node::gossip::serve_gossip(&format!("127.0.0.1:{}", port), handler); });
-    for _ in 0..50 { if TcpStream::connect(("127.0.0.1", port)).is_ok() { break; } std::thread::sleep(Duration::from_millis(100)); }
+    std::thread::spawn(move || {
+        let _ = atc_node::gossip::serve_gossip(&format!("127.0.0.1:{}", port), handler);
+    });
+    for _ in 0..50 {
+        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
     let mut b = atc_node::chain::Chain::from_genesis(&g);
-    let rep = atc_node::gossip::sync_pull(&mut b, &format!("127.0.0.1:{}", port), Some(&DevnetValidator)).unwrap();
+    let rep = atc_node::gossip::sync_pull(
+        &mut b,
+        &format!("127.0.0.1:{}", port),
+        Some(&DevnetValidator),
+    )
+    .unwrap();
     assert!(rep.adopted);
     assert_eq!(b.height(), 4);
     assert_eq!(b.best_hash(), ziel);

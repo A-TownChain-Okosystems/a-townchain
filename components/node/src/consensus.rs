@@ -59,8 +59,7 @@ impl Vote {
         signing_key: &SecretKey,
     ) -> Self {
         let digest = vote_digest(height, validator_id, &block_hash);
-        let signature =
-            Secp256k1::new().sign_ecdsa(SecpMessage::from_digest(digest), signing_key);
+        let signature = Secp256k1::new().sign_ecdsa(SecpMessage::from_digest(digest), signing_key);
         Vote {
             height,
             validator_id,

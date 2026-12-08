@@ -3,7 +3,11 @@
 use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum VoteType { For, Against, Abstain }
+pub enum VoteType {
+    For,
+    Against,
+    Abstain,
+}
 
 #[derive(Debug, Clone)]
 pub struct Vote {
@@ -18,12 +22,32 @@ pub struct VotingSystem {
 }
 
 impl VotingSystem {
-    pub fn new() -> Self { Self { votes: HashMap::new() } }
+    pub fn new() -> Self {
+        Self {
+            votes: HashMap::new(),
+        }
+    }
 
-    pub fn cast_vote(&mut self, voter: &str, proposal_id: u64, vote_type: VoteType, weight: u64) -> Result<(), String> {
+    pub fn cast_vote(
+        &mut self,
+        voter: &str,
+        proposal_id: u64,
+        vote_type: VoteType,
+        weight: u64,
+    ) -> Result<(), String> {
         let key = (voter.to_string(), proposal_id);
-        if self.votes.contains_key(&key) { return Err("Already voted".into()); }
-        self.votes.insert(key, Vote { voter: voter.into(), proposal_id, vote_type, weight });
+        if self.votes.contains_key(&key) {
+            return Err("Already voted".into());
+        }
+        self.votes.insert(
+            key,
+            Vote {
+                voter: voter.into(),
+                proposal_id,
+                vote_type,
+                weight,
+            },
+        );
         Ok(())
     }
 
@@ -46,7 +70,10 @@ impl VotingSystem {
     }
 
     pub fn voter_count(&self, proposal_id: u64) -> usize {
-        self.votes.values().filter(|v| v.proposal_id == proposal_id).count()
+        self.votes
+            .values()
+            .filter(|v| v.proposal_id == proposal_id)
+            .count()
     }
 }
 
