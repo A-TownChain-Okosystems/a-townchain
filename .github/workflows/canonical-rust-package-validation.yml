@@ -28,6 +28,39 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+
+  format-preview:
+    name: Generate formatting-only patch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout canonical source
+        uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Apply rustfmt to canonical packages
+        run: |
+          set -euo pipefail
+          for manifest in \
+            components/vm/Cargo.toml \
+            modules/atc-governance/Cargo.toml \
+            components/node/Cargo.toml \
+            components/sdk/Cargo.toml \
+            components/mining/Cargo.toml; do
+            cargo fmt --manifest-path "$manifest"
+          done
+      - name: Create formatting-only patch
+        run: |
+          git diff --check
+          git diff --binary > canonical-rustfmt.patch
+          test -s canonical-rustfmt.patch
+      - name: Upload formatting patch
+        uses: actions/upload-artifact@v4
+        with:
+          name: canonical-rustfmt-patch
+          path: canonical-rustfmt.patch
+          if-no-files-found: error
   package-validation:
     name: ${{ matrix.package }}
     runs-on: ubuntu-latest
