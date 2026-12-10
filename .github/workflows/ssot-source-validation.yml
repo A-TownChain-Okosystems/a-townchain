@@ -75,29 +75,6 @@ jobs:
           retention-days: 7
 
 
-  rustfmt-preview:
-    name: Generate formatting artifact for Clippy remediation
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: 1.100.1
-          components: rustfmt
-      - name: Format the two Clippy-remediation files
-        run: rustfmt --edition 2021 components/algorithm/src/hash.rs components/wallet/src/history.rs
-      - name: Publish formatted source for exact review
-        uses: actions/upload-artifact@v4
-        with:
-          name: rustfmt-preview-${{ github.sha }}
-          path: |
-            components/algorithm/src/hash.rs
-            components/wallet/src/history.rs
-          retention-days: 3
-
   rustfmt:
     name: Rustfmt workspace check
     runs-on: ubuntu-latest
@@ -170,6 +147,9 @@ jobs:
           rustc --version
           cargo --version
           sha256sum Cargo.lock
+      - name: Validate generated VM parser corpus
+        if: ${{ matrix.package == 'atc-vm' }}
+        run: python tools/build_parser_corpus.py --check
       - name: Cargo check (locked)
         run: cargo check --locked --manifest-path ${{ matrix.manifest }} --all-targets
       - name: Cargo tests (locked)
