@@ -77,6 +77,12 @@ impl VotingSystem {
     }
 }
 
+impl Default for VotingSystem {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
