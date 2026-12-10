@@ -132,7 +132,7 @@ pub fn serve(addr: &str, state: DevnetRpc) -> std::io::Result<()> {
 }
 
 fn handle(stream: TcpStream, state: &DevnetRpc) -> std::io::Result<()> {
-    let mut reader = BufReader::new(stream.try_clone()?);
+    let reader = BufReader::new(stream.try_clone()?);
     let mut line = String::new();
     let bytes_read = reader
         .take((MAX_RPC_REQUEST_BYTES + 1) as u64)
