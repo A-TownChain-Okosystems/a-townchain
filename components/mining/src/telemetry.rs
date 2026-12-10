@@ -42,6 +42,12 @@ pub struct TelemetryEmitter {
     guard: DoubleClaimGuard,
 }
 
+impl Default for TelemetryEmitter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl TelemetryEmitter {
     pub fn new() -> Self {
         Self {
