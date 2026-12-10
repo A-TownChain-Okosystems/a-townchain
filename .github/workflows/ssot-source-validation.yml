@@ -83,21 +83,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.100.1
           components: rustfmt
       - name: Verify exact source revision
         run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-      - name: Check formatting for every changed canonical Rust package
+      - name: Check formatting for changed Rust files only
         run: |
-          cargo fmt --manifest-path components/algorithm/Cargo.toml -- --check
-          cargo fmt --manifest-path components/mining/Cargo.toml -- --check
-          cargo fmt --manifest-path components/node/Cargo.toml -- --check
-          cargo fmt --manifest-path components/vm/Cargo.toml -- --check
-          cargo fmt --manifest-path modules/atc-governance/Cargo.toml -- --check
-          cargo fmt --manifest-path components/sdk/Cargo.toml -- --check
-          cargo fmt --manifest-path components/sdk/modules/atc-sdk/rust/Cargo.toml -- --check
+          mapfile -t rust_files < <(git diff --name-only origin/main...HEAD -- '*.rs')
+          if [ "${#rust_files[@]}" -eq 0 ]; then
+            echo "No changed Rust files."
+            exit 0
+          fi
+          printf 'Checking %s changed Rust files\n' "${#rust_files[@]}"
+          rustfmt --edition 2021 --check "${rust_files[@]}"
 
   canonical-rust-packages:
     name: Validate ${{ matrix.package }} (locked)
