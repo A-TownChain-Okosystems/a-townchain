@@ -51,7 +51,14 @@ jobs:
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           rustc --version
           cargo --version
-          cargo generate-lockfile
+          # Resolve workspace membership changes while preserving existing compatible
+          # dependency pins. Do not regenerate the entire graph from the newest index.
+          set +e
+          cargo check --manifest-path components/node/Cargo.toml --all-targets
+          bootstrap_status=$?
+          set -e
+          echo "Node bootstrap compile exit: $bootstrap_status (source failures are handled by package gates)"
+          cargo metadata --locked --format-version 1 > /dev/null
           git diff --check
           sha256sum Cargo.lock
           echo "=== Cargo.lock diff stat ==="
