@@ -386,7 +386,7 @@ impl ConsensusEngine {
 fn devnet_key(id: u64) -> SecretKey {
     let mut digest: [u8; 32] = Sha256::digest(format!("atc-devnet-validator-{}", id)).into();
     loop {
-        if let Ok(key) = SecretKey::from_slice(&digest) {
+        if let Ok(key) = SecretKey::from_byte_array(digest) {
             return key;
         }
         digest = Sha256::digest(digest).into();
