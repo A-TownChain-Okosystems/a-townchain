@@ -431,7 +431,8 @@ def rust_fixture(corpus: dict) -> str:
         "// Sollwerte stammen aus der Konstruktion des Korpus, nicht aus der VM.",
         "",
         "/// (id, eingabe_hex, entscheidung, code, offset)",
-        "pub const FAELLE: [(&str, &str, &str, Option<&str>, Option<usize>); %d] = [" % corpus["anzahl"],
+        "pub type ParserCorpusEntry = (&'static str, &'static str, &'static str, Option<&'static str>, Option<usize>);",
+        "pub const FAELLE: [ParserCorpusEntry; %d] = [" % corpus["anzahl"],
     ]
     for e in corpus["eintraege"]:
         code = "None" if e["code"] is None else 'Some("%s")' % e["code"]
