@@ -18,7 +18,7 @@ pub enum DiscoveryMessage {
 impl DiscoveryMessage {
     pub fn serialize(&self) -> String {
         match self {
-            DiscoveryMessage::Ping { .. } => format!("PING {}", node_id),
+            DiscoveryMessage::Ping { node_id } => format!("PING {}", node_id),
             DiscoveryMessage::Pong { node_id } => format!("PONG {}", node_id),
             DiscoveryMessage::GetPeers => "GET_PEERS".to_string(),
             DiscoveryMessage::PeersResponse { peers } => {
@@ -109,7 +109,7 @@ impl PeerDiscovery {
 
     pub fn handle_message(&mut self, msg: DiscoveryMessage) -> Option<DiscoveryMessage> {
         match msg {
-            DiscoveryMessage::Ping { node_id } => Some(DiscoveryMessage::Pong {
+            DiscoveryMessage::Ping { .. } => Some(DiscoveryMessage::Pong {
                 node_id: self.node_id,
             }),
             DiscoveryMessage::GetPeers => {
