@@ -82,8 +82,15 @@ jobs:
           components: rustfmt
       - name: Verify exact source revision
         run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-      - name: Check workspace formatting
-        run: cargo fmt --all -- --check
+      - name: Check formatting for every changed canonical Rust package
+        run: |
+          cargo fmt --manifest-path components/algorithm/Cargo.toml -- --check
+          cargo fmt --manifest-path components/mining/Cargo.toml -- --check
+          cargo fmt --manifest-path components/node/Cargo.toml -- --check
+          cargo fmt --manifest-path components/vm/Cargo.toml -- --check
+          cargo fmt --manifest-path modules/atc-governance/Cargo.toml -- --check
+          cargo fmt --manifest-path components/sdk/Cargo.toml -- --check
+          cargo fmt --manifest-path components/sdk/modules/atc-sdk/rust/Cargo.toml -- --check
 
   canonical-rust-packages:
     name: Validate ${{ matrix.package }} (locked)
@@ -94,12 +101,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - package: atc-algorithm
+            manifest: components/algorithm/Cargo.toml
           - package: atc-node
             manifest: components/node/Cargo.toml
           - package: atc-mining
             manifest: components/mining/Cargo.toml
           - package: atc-vm
             manifest: components/vm/Cargo.toml
+          - package: atc-governance
+            manifest: modules/atc-governance/Cargo.toml
+          - package: atc-sdk
+            manifest: components/sdk/Cargo.toml
+          - package: atc-sdk-rust
+            manifest: components/sdk/modules/atc-sdk/rust/Cargo.toml
     steps:
       - name: Checkout exact PR head or push revision
         uses: actions/checkout@v4
