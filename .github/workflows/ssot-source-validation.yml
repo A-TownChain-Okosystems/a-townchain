@@ -26,8 +26,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ssot-source-validation-${{ github.event.pull_request.head.sha || github.sha }}
-  cancel-in-progress: false
+  group: ssot-source-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 env:
   SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
