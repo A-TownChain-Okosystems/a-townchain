@@ -9,7 +9,9 @@ pub struct HistoryEntry {
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub struct TransactionHistory { entries: Vec<HistoryEntry> }
+pub struct TransactionHistory {
+    entries: Vec<HistoryEntry>,
+}
 
 impl TransactionHistory {
     pub fn push(&mut self, entry: HistoryEntry) -> Result<(), HistoryError> {
@@ -19,20 +21,49 @@ impl TransactionHistory {
         self.entries.push(entry);
         Ok(())
     }
-    pub fn entries(&self) -> &[HistoryEntry] { &self.entries }
-    pub fn len(&self) -> usize { self.entries.len() }
+
+    pub fn entries(&self) -> &[HistoryEntry] {
+        &self.entries
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HistoryError { NonMonotonicHeight }
+pub enum HistoryError {
+    NonMonotonicHeight,
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn history_is_monotonic() {
         let mut history = TransactionHistory::default();
-        assert!(history.push(HistoryEntry { tx_id: [1; 32], height: 2, timestamp: 2 }).is_ok());
-        assert!(history.push(HistoryEntry { tx_id: [2; 32], height: 1, timestamp: 3 }).is_err());
+        assert!(
+            history
+                .push(HistoryEntry {
+                    tx_id: [1; 32],
+                    height: 2,
+                    timestamp: 2,
+                })
+                .is_ok()
+        );
+        assert!(
+            history
+                .push(HistoryEntry {
+                    tx_id: [2; 32],
+                    height: 1,
+                    timestamp: 3,
+                })
+                .is_err()
+        );
     }
 }
