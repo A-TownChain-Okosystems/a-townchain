@@ -15,7 +15,11 @@ pub struct TransactionHistory {
 
 impl TransactionHistory {
     pub fn push(&mut self, entry: HistoryEntry) -> Result<(), HistoryError> {
-        if self.entries.last().is_some_and(|last| entry.height < last.height) {
+        if self
+            .entries
+            .last()
+            .is_some_and(|last| entry.height < last.height)
+        {
             return Err(HistoryError::NonMonotonicHeight);
         }
         self.entries.push(entry);
@@ -47,23 +51,19 @@ mod tests {
     #[test]
     fn history_is_monotonic() {
         let mut history = TransactionHistory::default();
-        assert!(
-            history
-                .push(HistoryEntry {
-                    tx_id: [1; 32],
-                    height: 2,
-                    timestamp: 2,
-                })
-                .is_ok()
-        );
-        assert!(
-            history
-                .push(HistoryEntry {
-                    tx_id: [2; 32],
-                    height: 1,
-                    timestamp: 3,
-                })
-                .is_err()
-        );
+        assert!(history
+            .push(HistoryEntry {
+                tx_id: [1; 32],
+                height: 2,
+                timestamp: 2,
+            })
+            .is_ok());
+        assert!(history
+            .push(HistoryEntry {
+                tx_id: [2; 32],
+                height: 1,
+                timestamp: 3,
+            })
+            .is_err());
     }
 }
