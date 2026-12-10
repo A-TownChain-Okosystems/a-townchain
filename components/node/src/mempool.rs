@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use atc_wallet::tx::{Transaction, TxError};
+use atc_wallet::tx::Transaction;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MempoolError {
