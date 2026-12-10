@@ -60,6 +60,12 @@ impl Delegation {
     }
 }
 
+impl Default for Delegation {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
