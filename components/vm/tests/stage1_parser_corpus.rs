@@ -4,7 +4,13 @@
 // Sollwerte stammen aus der Konstruktion des Korpus, nicht aus der VM.
 
 /// (id, eingabe_hex, entscheidung, code, offset)
-pub type ParserCorpusEntry = (&'static str, &'static str, &'static str, Option<&'static str>, Option<usize>);
+pub type ParserCorpusEntry = (
+    &'static str,
+    &'static str,
+    &'static str,
+    Option<&'static str>,
+    Option<usize>,
+);
 pub const FAELLE: [ParserCorpusEntry; 40] = [
     ("C-1-GV1", "415443450201020000000101000000000000001002a62ba7bb1d81722fdf0e8eadd94c8637c37c95f82b794a3a93d63b76208a23", "accept", None, None),
     ("C-1-GV3", "415443450202020000000101000000000000001029790676ca4b93fa7c9d90880a432b82394ee7b86acad802dd76de0afbcabe44", "accept", None, None),
