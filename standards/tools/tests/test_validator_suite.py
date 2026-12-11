@@ -251,8 +251,11 @@ class TestDependencyGuard:
         assert m.key(base[0]) == ("cargo", "a", "1.0.0")
         assert set(m.fingerprint(base)) == {("cargo", "a", "1.0.0"), ("cargo", "b", "2.0.0")}
         added, removed, changed = m.compare_nodes(base, head)
-        # Vertrag (SCR-0145): Identitaet ist (ecosystem, name); ein Versionswechsel
-        # erscheint ausschliesslich als "changed", nicht zusaetzlich in added/removed.
+        # Klassifikation je Paket, nicht je Versionsschluessel: ein Upgrade ist
+        # ein Wechsel. Die frueher hier festgeschriebene Erwartung ("a" zugleich
+        # added und removed) beschrieb das Auseinanderfallen eines Pakets in zwei
+        # Zeilen und widersprach tests/test_dependency_guard.py::
+        # test_base_head_diff_detects_add_remove_and_upgrade.
         assert {n["name"] for n in added} == {"c"}
         assert {n["name"] for n in removed} == {"b"}
         assert len(changed) == 1
@@ -374,7 +377,7 @@ class TestConsistencyTools:
         fixture.write_text(
             "repositories:\n  - name: a-townchain-os\n  - name: atc-vm\n", encoding="utf-8"
         )
-        assert m.repo_list(str(fixture)) == ["a-townchain-os", "atc-vm"]
+        assert m.repo_names(str(fixture)) == ["a-townchain-os", "atc-vm"]
 
     def test_cross_registry_main_smoke(self):
         proc = subprocess.run(
