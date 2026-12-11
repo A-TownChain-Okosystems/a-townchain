@@ -111,19 +111,20 @@ def fingerprint(nodes):
 
 
 def compare_nodes(base, head):
-    b, h = fingerprint(base), fingerprint(head)
-    added = sorted([h[k] for k in set(h) - set(b)], key=key)
-    removed = sorted([b[k] for k in set(b) - set(h)], key=key)
+    # Package identity excludes version; a version change is an upgrade/downgrade.
+    def identity(node):
+        return (node.get("ecosystem"), node.get("name"))
+
+    b = {identity(x): x for x in base}
+    h = {identity(x): x for x in head}
+    added = sorted([h[k] for k in h.keys() - b.keys()], key=key)
+    removed = sorted([b[k] for k in b.keys() - h.keys()], key=key)
     changed = []
-    for bv in b.values():
-        for x in h.values():
-            if (
-                x.get("ecosystem") == bv.get("ecosystem")
-                and x.get("name") == bv.get("name")
-                and x.get("version") != bv.get("version")
-                and key(x) not in b
-            ):
-                changed.append({"from": bv, "to": x})
+    for package_id in b.keys() & h.keys():
+        before, after = b[package_id], h[package_id]
+        if before.get("version") != after.get("version"):
+            changed.append({"from": before, "to": after})
+    changed.sort(key=lambda item: key(item["to"]))
     return added, removed, changed
 
 
@@ -216,6 +217,26 @@ def validate_advisory_payload(payload):
                 errors.append(f"advisory[{i}].affected[{j}] missing package")
             if not isinstance(x.get("ranges"), list) or not isinstance(x.get("versions"), list):
                 errors.append(f"advisory[{i}].affected[{j}] invalid range/version lists")
+                continue
+            for k, item in enumerate(x["ranges"]):
+                if (
+                    not isinstance(item, dict)
+                    or not isinstance(item.get("type"), str)
+                    or not item.get("type")
+                    or not isinstance(item.get("events"), list)
+                    or not item["events"]
+                ):
+                    errors.append(f"advisory[{i}].affected[{j}].ranges[{k}] invalid type/events")
+                    continue
+                for event_index, event in enumerate(item["events"]):
+                    if (
+                        not isinstance(event, dict)
+                        or sum(name in event for name in ("introduced", "fixed", "last_affected")) != 1
+                        or not isinstance(event.get(next((name for name in ("introduced", "fixed", "last_affected") if name in event), "")), str)
+                    ):
+                        errors.append(
+                            f"advisory[{i}].affected[{j}].ranges[{k}].events[{event_index}] invalid event"
+                        )
     return errors
 
 
@@ -264,34 +285,42 @@ def version_cmp(a, b, eco):
 
 
 def event_range_match(version, events, ecosystem):
-    if not events:
+    """Evaluate one ordered OSV event stream; fixed is an exclusive upper bound."""
+    if not isinstance(events, list) or not events:
         return False, "unknown"
-    if (pep440(version) if ecosystem == "python" else semver(version)) is None:
+    parse = pep440 if ecosystem == "python" else semver
+    if parse(version) is None:
         return False, "unsupported"
+
+    affected = False
     for ev in events:
-        intro = ev.get("introduced")
-        if intro not in (None, "0"):
-            c = version_cmp(version, intro, ecosystem)
-            if c is None:
-                return False, "unsupported"
-            if c < 0:
-                continue
-        fixed = ev.get("fixed")
-        if fixed:
-            c = version_cmp(version, fixed, ecosystem)
-            if c is None:
-                return False, "unsupported"
-            if c >= 0:
-                continue
-        last = ev.get("last_affected")
-        if last:
-            c = version_cmp(version, last, ecosystem)
-            if c is None:
-                return False, "unsupported"
-            if c > 0:
-                continue
-        return True, "range"
-    return False, "range"
+        if not isinstance(ev, dict):
+            return False, "unsupported"
+        names = [name for name in ("introduced", "fixed", "last_affected") if name in ev]
+        if len(names) != 1:
+            return False, "unsupported"
+        name = names[0]
+        boundary = ev[name]
+        if not isinstance(boundary, str):
+            return False, "unsupported"
+        if boundary == "0" and name == "introduced":
+            affected = True
+            continue
+        if parse(boundary) is None:
+            return False, "unsupported"
+        cmp = version_cmp(version, boundary, ecosystem)
+        if cmp is None:
+            return False, "unsupported"
+        if name == "introduced" and cmp >= 0:
+            affected = True
+        elif name == "fixed" and cmp >= 0:
+            affected = False
+        elif name == "last_affected":
+            if cmp > 0:
+                affected = False
+            elif affected:
+                return True, "range"
+    return (True, "range") if affected else (False, "range")
 
 
 def range_match(version, ranges, ecosystem):
