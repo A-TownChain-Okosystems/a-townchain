@@ -107,7 +107,9 @@ fn replay_ueber_bloecke_wird_abgelehnt() {
     let k = key(16);
     let tx = envelope(&k, 0);
 
-    chain.produce_tx_block(std::slice::from_ref(&tx), &mut ledger).unwrap();
+    chain
+        .produce_tx_block(std::slice::from_ref(&tx), &mut ledger)
+        .unwrap();
     let err = chain
         .produce_tx_block(std::slice::from_ref(&tx), &mut ledger)
         .unwrap_err();
