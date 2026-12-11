@@ -251,9 +251,13 @@ class TestDependencyGuard:
         assert m.key(base[0]) == ("cargo", "a", "1.0.0")
         assert set(m.fingerprint(base)) == {("cargo", "a", "1.0.0"), ("cargo", "b", "2.0.0")}
         added, removed, changed = m.compare_nodes(base, head)
-        assert {n["name"] for n in added} == {"a", "c"}  # a: neue Version = neuer Key
-        assert {n["name"] for n in removed} == {"a", "b"}  # a@1.0.0-Key entfaellt
-        assert any(c["to"]["name"] == "a" for c in changed)
+        # A version change is an upgrade, not a simultaneous add/remove.
+        assert {n["name"] for n in added} == {"c"}
+        assert {n["name"] for n in removed} == {"b"}
+        assert any(
+            c["from"]["version"] == "1.0.0" and c["to"]["version"] == "1.1.0"
+            for c in changed
+        )
 
     def test_semver_pep440_version_cmp(self):
         m = load("tools/dependency_guard.py")
