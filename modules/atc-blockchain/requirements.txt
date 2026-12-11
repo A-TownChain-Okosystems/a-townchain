@@ -4,7 +4,7 @@
 # Core
 pycryptodome>=4.1.0
 requests>=2.34.2
-pyyaml>=6.0.3
+pyyaml>=6.0.4
 
 # Consensus & P2P
 cryptography>=50.0.2
