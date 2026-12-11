@@ -2,6 +2,13 @@
 # Pinned: ruff 0.16.7 | Profil E,W,F,I | Verschaerfung je Wartungszyklus (REQ-IMP-007)
 line-length = 100
 
+# Archived and imported historical snapshots are read-only evidence, not active source.
+extend-exclude = [
+  "archive/**",
+  "docs/os-docs/docs/archive/**",
+  "docs/os-docs/docs/monorepo-legacy/**",
+]
+
 [lint]
 select = ["E", "W", "F", "I"]
 ignore = ["E501"]
