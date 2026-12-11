@@ -13,12 +13,9 @@ import pathlib
 import re
 import sys
 
-HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # tools/atc-std-validator/tests -> ROOT
-
-
-def test_ci_dependency_governance():
-    """ATC-STD-CI-001: Dependency-Governance ist reproduzierbar (SCR-0054)."""
+def main() -> int:
+    HERE = pathlib.Path(__file__).resolve().parent
+    ROOT = HERE.parents[2]  # tools/atc-std-validator/tests -> ROOT
     fails = []
 
     # T1 (CI-001/CI-006): jede Dritt-Import in tools/ muss in requirements.txt deklariert sein
@@ -71,7 +68,7 @@ def test_ci_dependency_governance():
         for mod in re.findall(r"^\s*(?:import|from)\s+([A-Za-z0-9_]+)", src, re.M):
             if mod in STDLIB_OK or mod.lower() in declared or mod in local_mods:
                 continue
-            finding = "T1: undeklarierte Dependency '{}' in {} (CI-001/CI-006)".format(
+            finding = "T1: undeklarierte Dependency '%s' in %s (CI-001/CI-006)" % (
                 mod,
                 py.relative_to(ROOT),
             )
@@ -83,9 +80,8 @@ def test_ci_dependency_governance():
         w = wf.read_text(encoding="utf-8")
         if re.search(r"python3?\s+tools/", w) and "pip install" not in w:
             fails.append(
-                "T2: {} fuehrt Python-Validatoren aus, ohne Dependencies zu installieren (CI-002/CI-003, Issue #1)".format(
-                    wf.name
-                )
+                "T2: %s fuehrt Python-Validatoren aus, ohne Dependencies zu installieren (CI-002/CI-003, Issue #1)"
+                % wf.name
             )
 
     # T3 (CI-007): Dependency-Fehler muessen klassifiziert sein (DEPENDENCY_MISSING)
@@ -101,10 +97,20 @@ def test_ci_dependency_governance():
                 continue
             if ">=" in line and "<" in line:
                 continue
-            fails.append("T4: '{}' ohne reproduzierbare Versionsschranke (CI-004)".format(line))
+            fails.append("T4: '%s' ohne reproduzierbare Versionsschranke (CI-004)" % line)
 
     print("== CI-Dependency-Governance (ATC-STD-CI-001) ==")
     for f in fails:
         print("  [FAIL] " + f)
     print("RESULT: %s" % ("PASS" if not fails else "%d FAIL(s)" % len(fails)))
-    assert not fails, "CI-Dependency-Governance: " + "; ".join(fails)
+    return 0 if not fails else 1
+
+
+
+def test_ci_dependency_governance() -> None:
+    """Pytest entry point; keep the script executable without exiting during collection."""
+    assert main() == 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
