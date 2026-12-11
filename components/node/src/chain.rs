@@ -382,6 +382,12 @@ fn encode_tx_ids(ids: &[[u8; 32]]) -> String {
     out
 }
 
+
+/// Hexdarstellung eines 32-Byte-Werts (nur fuer Meldungen, nie fuer Vergleiche).
+pub(crate) fn hex_32(v: &[u8; 32]) -> String {
+    v.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -567,9 +573,4 @@ mod tests {
         assert!(c.produce("eins zu viel").is_err(), "Cap muss greifen");
         assert_eq!(c.height(), 63, "Fehlgeschlagene Produktion aendert nichts");
     }
-}
-
-/// Hexdarstellung eines 32-Byte-Werts (nur fuer Meldungen, nie fuer Vergleiche).
-pub(crate) fn hex_32(v: &[u8; 32]) -> String {
-    v.iter().map(|b| format!("{b:02x}")).collect()
 }
