@@ -111,3 +111,15 @@ jobs:
           git add .atc/evidence/evidence.yaml
           git commit -m "chore(evidence): bound_commit + test_run aktualisiert (SCR-0086) [skip ci]" || echo "nichts zu committen"
           git push
+
+  standards-validator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install canonical standards validator dependencies
+        run: python -m pip install -r standards/requirements.txt
+      - name: Run full standards validator including E-5 and S-19
+        run: python standards/tools/atc-std-validator/validate_all.py
