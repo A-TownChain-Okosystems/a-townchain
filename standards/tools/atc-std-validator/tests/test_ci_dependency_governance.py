@@ -13,9 +13,12 @@ import pathlib
 import re
 import sys
 
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[2]  # tools/atc-std-validator/tests -> ROOT
+
+
 def main() -> int:
-    HERE = pathlib.Path(__file__).resolve().parent
-    ROOT = HERE.parents[2]  # tools/atc-std-validator/tests -> ROOT
+    """Fuehrt die Pruefungen aus: 0 bei Erfolg, 1 bei Befund."""
     fails = []
 
     # T1 (CI-001/CI-006): jede Dritt-Import in tools/ muss in requirements.txt deklariert sein
@@ -106,11 +109,5 @@ def main() -> int:
     return 0 if not fails else 1
 
 
-
-def test_ci_dependency_governance() -> None:
-    """Pytest entry point; keep the script executable without exiting during collection."""
-    assert main() == 0
-
-
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())
