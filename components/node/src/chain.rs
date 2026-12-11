@@ -382,7 +382,6 @@ fn encode_tx_ids(ids: &[[u8; 32]]) -> String {
     out
 }
 
-
 /// Hexdarstellung eines 32-Byte-Werts (nur fuer Meldungen, nie fuer Vergleiche).
 pub(crate) fn hex_32(v: &[u8; 32]) -> String {
     v.iter().map(|b| format!("{b:02x}")).collect()
