@@ -146,8 +146,8 @@ pub struct GenesisIdInput<'a> {
 /// The genesis_id itself is excluded from its own preimage.
 pub fn compute_genesis_id(input: GenesisIdInput<'_>) -> String {
     let height = input.genesis_height.to_string();
-    let peers = serde_json::to_string(input.initial_peers)
-        .expect("Vec<String> serialization cannot fail");
+    let peers =
+        serde_json::to_string(input.initial_peers).expect("Vec<String> serialization cannot fail");
     let bytes = canonical_fields(&[
         ("chain_id", input.chain_id),
         ("chain_name", input.chain_name),
