@@ -81,7 +81,7 @@ fn produce_tx_block_haengt_block_an_und_committet_ledger() {
     let k = key(15);
     let tx = envelope(&k, 0);
 
-    let hash = chain.produce_tx_block(&[tx.clone()], &mut ledger).unwrap();
+    let hash = chain.produce_tx_block(std::slice::from_ref(&tx), &mut ledger).unwrap();
     assert_eq!(chain.height(), 1);
     assert_eq!(chain.best_hash(), hash);
     assert!(chain.verify().is_ok());
@@ -105,9 +105,9 @@ fn replay_ueber_bloecke_wird_abgelehnt() {
     let k = key(16);
     let tx = envelope(&k, 0);
 
-    chain.produce_tx_block(&[tx.clone()], &mut ledger).unwrap();
+    chain.produce_tx_block(std::slice::from_ref(&tx), &mut ledger).unwrap();
     let err = chain
-        .produce_tx_block(&[tx.clone()], &mut ledger)
+        .produce_tx_block(std::slice::from_ref(&tx), &mut ledger)
         .unwrap_err();
     assert!(err.contains("Duplicate"), "Replay muss scheitern: {}", err);
     assert_eq!(chain.height(), 1, "Kette bleibt unveraendert");
