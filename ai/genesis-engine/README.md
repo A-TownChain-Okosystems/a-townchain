@@ -31,39 +31,19 @@ technology:
 
 Genesis Engine ist die **general-purpose Game-Development-Plattform** des A-TownChain-Ökosystems. Die Engine stellt wiederverwendbare Runtime-, Simulations-, Tooling-, SDK- und Produktionsfunktionen bereit. `genesis-chronicles` ist ein unabhängiger Consumer/Flagship-Titel und keine technische Voraussetzung für die Engine.
 
-Die kanonische Cargo-Workspace-Struktur umfasst Runtime-, Simulation-, Rendering-, AI-, Networking-, Editor-, Build- und SDK-Module. Zusätzlich ist die **Genesis Franchise Factory** als integrierter Produktionssubsystem-Bereich unter `franchise_factory/` Bestandteil dieses Repositories.
+Die kanonische Cargo-Workspace-Struktur umfasst Runtime-, Simulation-, Rendering-, AI-, Networking-, Editor-, Build- und SDK-Module. Die Genesis Franchise Factory (GFF) ist eine eigenständige L6-Plattform mit kanonischer Implementierung im Repository [genesis-franchise-factory](https://github.com/A-TownChain-Okosystems/genesis-franchise-factory). Der Pfad ai/genesis-franchise-factory/ in diesem Monorepo ist der synchronisierte Subtree-Spiegel. Die separate Engine-Kopie unter ai/genesis-engine/franchise_factory/gff/ ist derzeit eine abweichende, nicht-kanonische Referenz-/Integrationskopie und darf nicht als zweite GFF-SSOT behandelt werden.
 
-## Genesis Franchise Factory
+## Genesis Franchise Factory — Ownership und Integrationsstatus
 
-Die Franchise Factory ist jetzt im Genesis-Engine-Repository verankert und umfasst die vollständige Orchestrierungsbasis:
+**Canonical implementation:** [genesis-franchise-factory](https://github.com/A-TownChain-Okosystems/genesis-franchise-factory), gemäß standards/registry/repositories.yaml (genesis_content_factory.canonical_repo). Die identische Monorepo-Kopie unter ai/genesis-franchise-factory/ ist der synchronisierte Subtree-Spiegel.
 
-- 17 AI-Produktions-Workflows
-- Franchise Core / AD-20 Pipeline
-- DAO-Modell / ATC-9900
-- Lifecycle Manager / AD-43
-- Typed Artifact + Provenance/Evidence Contracts
-- Game Factory Dependency Graph mit Build, QA und LiveOps
-- Python-Referenzimplementierung und integrierte Regressionstests
-- eigene Python-Quality-Gates in GitHub Actions
+Die Engine enthält zusätzlich ai/genesis-engine/franchise_factory/gff/. Diese Kopie weicht in core.py, dao.py, lifecycle.py und spec_loader.py vom kanonischen GFF ab. Sie enthält außerdem workflows.py, artifacts.py und game_factory.py, die im kanonischen GFF-Repository am geprüften Stand noch nicht vorhanden sind. Die vorhandenen lokalen Integrationstests importieren die Engine-Kopie direkt; eine produktive Runtime-Anbindung ist durch die geprüften Imports nicht belegt.
 
-```text
-franchise_factory/
-├── gff/
-│   ├── core.py
-│   ├── dao.py
-│   ├── lifecycle.py
-│   ├── spec_loader.py
-│   ├── workflows.py
-│   ├── artifacts.py
-│   └── game_factory.py
-├── tests/
-├── specs/
-└── docs/
-```
+**Status:** Duplicate implementation / integration boundary — consolidation required. Die Engine-Kopie ist nicht kanonisch und darf nicht als eigenständige Produktions-SSOT oder als nachgewiesene Runtime-Integration ausgewiesen werden. Vor einer Entfernung oder Umstellung müssen die drei zusätzlichen Module verlustfrei in die kanonische GFF-Implementierung überführt, die API-/Dependency-Grenze festgelegt und die Engine-Integrationstests gegen den kanonischen Paketstand ausgeführt werden.
 
-Die Factory sitzt innerhalb der Engine-Plattform, ohne `genesis-chronicles` zur technischen Abhängigkeit zu machen. Provider, externe Side Effects und Chain-/VM-Anbindungen bleiben explizite Integrationsgrenzen und werden nicht als implementiert ausgegeben, solange keine Evidence vorliegt.
+Provider, externe Side Effects und Chain-/VM-Anbindungen bleiben explizite Integrationsgrenzen und gelten erst nach konkreter Implementierungs- und Test-Evidence als integriert.
 
-Weitere Details: [`franchise_factory/README.md`](franchise_factory/README.md).
+Weitere Details und der Konsolidierungsplan: [franchise_factory/README.md](franchise_factory/README.md).
 
 ## Purpose
 
