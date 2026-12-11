@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Michael Wroblewski — Apache-2.0
 //! Regressionstests SEC-P0-001: Tx-Pruefung bei Blockproduktion und Block-Import.
 
-use atc_node::bootstrap::{devnet_boot, Genesis};
+use atc_node::bootstrap::Genesis;
 use atc_node::chain::Chain;
 use atc_node::mempool::{LedgerError, TxEnvelope, TxLedger};
 use atc_wallet::keys::WalletKey;
@@ -26,7 +26,11 @@ fn envelope(k: &WalletKey, nonce: u64) -> TxEnvelope {
         poh_hash: [9u8; 32],
     };
     let signature = tx.sign(k).unwrap();
-    TxEnvelope { tx, public_key: k.public_key(), signature }
+    TxEnvelope {
+        tx,
+        public_key: k.public_key(),
+        signature,
+    }
 }
 
 #[test]
@@ -38,7 +42,11 @@ fn ledger_pruefung_ist_bei_fehler_zustandsfrei() {
         ledger.check_block(&txs),
         Err(LedgerError::NonceGap { expected: 1 })
     );
-    assert_eq!(ledger.expected_nonce(&k.address()), None, "Ledger unveraendert");
+    assert_eq!(
+        ledger.expected_nonce(&k.address()),
+        None,
+        "Ledger unveraendert"
+    );
 }
 
 #[test]
@@ -73,13 +81,21 @@ fn produce_tx_block_haengt_block_an_und_committet_ledger() {
     let k = key(15);
     let tx = envelope(&k, 0);
 
-    let hash = chain.produce_tx_block(&[tx.clone()], &mut ledger).unwrap();
+    let hash = chain
+        .produce_tx_block(std::slice::from_ref(&tx), &mut ledger)
+        .unwrap();
     assert_eq!(chain.height(), 1);
     assert_eq!(chain.best_hash(), hash);
     assert!(chain.verify().is_ok());
     assert_eq!(ledger.expected_nonce(&k.address()), Some(1));
 
-    let id_hex: String = tx.tx.id().unwrap().iter().map(|b| format!("{:02x}", b)).collect();
+    let id_hex: String = tx
+        .tx
+        .id()
+        .unwrap()
+        .iter()
+        .map(|b| format!("{:02x}", b))
+        .collect();
     assert_eq!(chain.best().payload, id_hex, "Payload = Tx-ID-hex");
 }
 
@@ -91,8 +107,12 @@ fn replay_ueber_bloecke_wird_abgelehnt() {
     let k = key(16);
     let tx = envelope(&k, 0);
 
-    chain.produce_tx_block(&[tx.clone()], &mut ledger).unwrap();
-    let err = chain.produce_tx_block(&[tx.clone()], &mut ledger).unwrap_err();
+    chain
+        .produce_tx_block(std::slice::from_ref(&tx), &mut ledger)
+        .unwrap();
+    let err = chain
+        .produce_tx_block(std::slice::from_ref(&tx), &mut ledger)
+        .unwrap_err();
     assert!(err.contains("Duplicate"), "Replay muss scheitern: {}", err);
     assert_eq!(chain.height(), 1, "Kette bleibt unveraendert");
 }
@@ -114,17 +134,23 @@ fn import_tx_block_prueft_hoehe_und_transaktionen() {
     let k = key(17);
 
     // Falsche Hoehe: abgelehnt, Kette unveraendert
-    assert!(chain.import_tx_block(5, &[envelope(&k, 0)], &mut ledger).is_err());
+    assert!(chain
+        .import_tx_block(5, &[envelope(&k, 0)], &mut ledger)
+        .is_err());
     assert_eq!(chain.height(), 0);
 
     // Korrekte Hoehe: angehaengt
-    let h = chain.import_tx_block(1, &[envelope(&k, 0)], &mut ledger).unwrap();
+    let h = chain
+        .import_tx_block(1, &[envelope(&k, 0)], &mut ledger)
+        .unwrap();
     assert_eq!(chain.height(), 1);
     assert_eq!(chain.best_hash(), h);
     assert!(chain.verify().is_ok());
 
     // Nicht-sequenzielle Nonce im Folgeblock: abgelehnt
-    let err = chain.import_tx_block(2, &[envelope(&k, 7)], &mut ledger).unwrap_err();
+    let err = chain
+        .import_tx_block(2, &[envelope(&k, 7)], &mut ledger)
+        .unwrap_err();
     assert!(err.contains("NonceGap"), "erwartet NonceGap: {}", err);
     assert_eq!(chain.height(), 1);
 }
@@ -136,11 +162,15 @@ fn sequenzielle_nonces_ueber_bloecke_werden_akzeptiert() {
     let mut ledger = TxLedger::new();
     let k = key(18);
 
-    chain.produce_tx_block(&[envelope(&k, 0), envelope(&k, 1)], &mut ledger).unwrap();
+    chain
+        .produce_tx_block(&[envelope(&k, 0), envelope(&k, 1)], &mut ledger)
+        .unwrap();
     assert_eq!(chain.height(), 1);
     assert_eq!(ledger.expected_nonce(&k.address()), Some(2));
 
-    chain.produce_tx_block(&[envelope(&k, 2)], &mut ledger).unwrap();
+    chain
+        .produce_tx_block(&[envelope(&k, 2)], &mut ledger)
+        .unwrap();
     assert_eq!(chain.height(), 2);
     assert!(chain.verify().is_ok());
 }

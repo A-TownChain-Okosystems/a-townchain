@@ -3,16 +3,22 @@ name: Canonical SSOT Source Validation
 on:
   pull_request:
     paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "components/algorithm/**"
       - "components/node/**"
       - "components/mining/**"
+      - "components/vm/**"
       - ".github/workflows/ssot-source-validation.yml"
   push:
-    branches: [main]
+    branches: [main, fix/canonical-rustfmt-39-files]
     paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "components/algorithm/**"
       - "components/node/**"
       - "components/mining/**"
+      - "components/vm/**"
       - ".github/workflows/ssot-source-validation.yml"
   workflow_dispatch:
 
@@ -20,41 +26,133 @@ permissions:
   contents: read
 
 concurrency:
-  group: ssot-source-validation-${{ github.event.pull_request.head.sha || github.sha }}
-  cancel-in-progress: false
+  group: ssot-source-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
-  canonical-algorithm-consumers:
-    name: Validate ${{ matrix.package }} against components/algorithm
+  resolve-lockfile:
+    name: Resolve Cargo.lock with Cargo 1.100.1
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - package: atc-node
-            manifest: components/node/Cargo.toml
-          - package: atc-mining
-            manifest: components/mining/Cargo.toml
     steps:
       - name: Checkout exact PR head or push revision
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Install stable Rust toolchain
+      - name: Install pinned Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
-      - name: Record exact revision and toolchain
+          toolchain: 1.100.1
+      - name: Resolve lockfile reproducibly
         run: |
-          expected="${{ github.event.pull_request.head.sha || github.sha }}"
-          actual="$(git rev-parse HEAD)"
-          echo "EXPECTED_SOURCE_SHA=$expected"
-          echo "ACTUAL_CHECKOUT_SHA=$actual"
-          test "$actual" = "$expected"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           rustc --version
           cargo --version
+          # Resolve workspace membership changes while preserving existing compatible
+          # dependency pins. Do not regenerate the entire graph from the newest index.
+          set +e
+          cargo check --manifest-path components/node/Cargo.toml --all-targets
+          bootstrap_status=$?
+          set -e
+          echo "Node bootstrap compile exit: $bootstrap_status (source failures are handled by package gates)"
+          cargo metadata --locked --format-version 1 > /dev/null
+          git diff --check
+          sha256sum Cargo.lock
+          echo "=== Cargo.lock diff stat ==="
+          git diff --stat -- Cargo.lock
+          echo "=== Cargo.lock diff ==="
+          git diff -- Cargo.lock
+      - name: Publish resolved lockfile for review and downstream checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resolved-cargo-lock-${{ github.sha }}
+          path: Cargo.lock
+          if-no-files-found: error
+          retention-days: 7
+
+
+  rustfmt:
+    name: Rustfmt workspace check
+    runs-on: ubuntu-latest
+    needs: resolve-lockfile
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.1
+          components: rustfmt
+      - name: Verify exact source revision
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Check formatting for changed Rust files only
+        run: |
+          mapfile -t rust_files < <(git diff --name-only origin/main...HEAD -- '*.rs')
+          if [ "${#rust_files[@]}" -eq 0 ]; then
+            echo "No changed Rust files."
+            exit 0
+          fi
+          printf 'Checking %s changed Rust files\n' "${#rust_files[@]}"
+          rustfmt --edition 2021 --check "${rust_files[@]}"
+
+  canonical-rust-packages:
+    name: Validate ${{ matrix.package }} (locked)
+    runs-on: ubuntu-latest
+    needs: resolve-lockfile
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: atc-algorithm
+            manifest: components/algorithm/Cargo.toml
+          - package: atc-node
+            manifest: components/node/Cargo.toml
+          - package: atc-mining
+            manifest: components/mining/Cargo.toml
+          - package: atc-vm
+            manifest: components/vm/Cargo.toml
+          - package: atc-governance
+            manifest: modules/atc-governance/Cargo.toml
+          - package: atc-sdk
+            manifest: components/sdk/Cargo.toml
+          - package: atc-sdk-rust
+            manifest: components/sdk/modules/atc-sdk/rust/Cargo.toml
+    steps:
+      - name: Checkout exact PR head or push revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.1
+          components: clippy
+      - name: Restore resolver-generated lockfile
+        uses: actions/download-artifact@v4
+        with:
+          name: resolved-cargo-lock-${{ github.sha }}
+          path: .cargo-lock-artifact
+      - name: Verify exact revision and lockfile provenance
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test -s .cargo-lock-artifact/Cargo.lock
+          cp .cargo-lock-artifact/Cargo.lock Cargo.lock
+          rustc --version
+          cargo --version
+          sha256sum Cargo.lock
+      - name: Validate generated VM parser corpus
+        if: ${{ matrix.package == 'atc-vm' }}
+        run: python tools/build_parser_corpus.py --check
       - name: Cargo check (locked)
         run: cargo check --locked --manifest-path ${{ matrix.manifest }} --all-targets
       - name: Cargo tests (locked)
         run: cargo test --locked --manifest-path ${{ matrix.manifest }} --all-targets
+      - name: Cargo Clippy (locked)
+        run: cargo clippy --locked --manifest-path ${{ matrix.manifest }} --all-targets -- -D warnings

@@ -144,7 +144,10 @@ fn kein_zweiter_importpfad_im_quelltext() {
             .map(|l| SCHREIBER.iter().filter(|m| l.contains(*m)).count())
             .sum();
         if code > 0 {
-            treffer.push((path.file_name().unwrap().to_string_lossy().to_string(), code));
+            treffer.push((
+                path.file_name().unwrap().to_string_lossy().to_string(),
+                code,
+            ));
         }
     }
     treffer.sort();
@@ -197,7 +200,9 @@ fn kandidat(payloads: &[&str]) -> Vec<Block> {
 fn adoption_ohne_validator_wird_verweigert() {
     let mut kette = kette();
     let bloecke = kandidat(&["a", "b"]);
-    let err = kette.adopt_verified(bloecke, None).expect_err("fail-closed");
+    let err = kette
+        .adopt_verified(bloecke, None)
+        .expect_err("fail-closed");
     assert_eq!(err.code(), "I-001");
     assert_eq!(kette.height(), 0, "nichts uebernommen");
 }
@@ -206,7 +211,9 @@ fn adoption_ohne_validator_wird_verweigert() {
 fn adoption_prueft_jede_payload() {
     let mut kette = kette();
     let bloecke = kandidat(&["state-root-1", "atcb:41544342"]);
-    let err = kette.adopt_verified(bloecke, Some(&NurHuelle)).expect_err("ATCB im Kandidaten");
+    let err = kette
+        .adopt_verified(bloecke, Some(&NurHuelle))
+        .expect_err("ATCB im Kandidaten");
     match err {
         ImportError::Payload(r) => assert_eq!(r.code, "P-002"),
         other => panic!("erwartet Payload(P-002), erhalten {other:?}"),
@@ -218,7 +225,9 @@ fn adoption_prueft_jede_payload() {
 fn adoption_mit_validator_uebernimmt_nach_pruefung() {
     let mut kette = kette();
     let bloecke = kandidat(&["state-root-1", "state-root-2"]);
-    kette.adopt_verified(bloecke, Some(&NurHuelle)).expect("Adoption");
+    kette
+        .adopt_verified(bloecke, Some(&NurHuelle))
+        .expect("Adoption");
     assert_eq!(kette.height(), 2);
     kette.verify().expect("Kette gueltig");
 }
@@ -237,7 +246,9 @@ fn keine_zweite_adoptionsstelle_im_repo() {
 }
 
 fn stapel(dir: &std::path::Path, treffer: &mut Vec<String>) {
-    let Ok(eintraege) = std::fs::read_dir(dir) else { return };
+    let Ok(eintraege) = std::fs::read_dir(dir) else {
+        return;
+    };
     for eintrag in eintraege.flatten() {
         let pfad = eintrag.path();
         let name = pfad.file_name().and_then(|n| n.to_str()).unwrap_or("");
