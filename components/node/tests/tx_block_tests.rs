@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Michael Wroblewski — Apache-2.0
 //! Regressionstests SEC-P0-001: Tx-Pruefung bei Blockproduktion und Block-Import.
 
-use atc_node::bootstrap::{devnet_boot, Genesis};
+use atc_node::bootstrap::Genesis;
 use atc_node::chain::Chain;
 use atc_node::mempool::{LedgerError, TxEnvelope, TxLedger};
 use atc_wallet::keys::WalletKey;
