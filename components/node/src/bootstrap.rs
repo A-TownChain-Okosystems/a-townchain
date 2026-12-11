@@ -2,7 +2,7 @@
 //! Devnet bootstrap and ATC-STD-600 Chain Identity binding.
 
 use crate::identity::{
-    compute_genesis_id, verify_genesis_id, ChainIdentity, CHAIN_ID, DEVNET_NETWORK_ID,
+    compute_genesis_id, verify_genesis_id, ChainIdentity, GenesisIdInput, CHAIN_ID, DEVNET_NETWORK_ID,
     PROTOCOL_VERSION, VM_VERSION,
 };
 use crate::peers::PeerTable;
@@ -25,16 +25,16 @@ impl Genesis {
     pub fn devnet() -> Self {
         let peers = vec!["atc-node-1".into(), "atc-node-2".into()];
         let state_root = "0".repeat(64);
-        let genesis_id = compute_genesis_id(
-            CHAIN_ID,
-            "A-TownChain Devnet",
-            DEVNET_NETWORK_ID,
-            0,
-            &peers,
-            &state_root,
-            PROTOCOL_VERSION,
-            VM_VERSION,
-        );
+        let genesis_id = compute_genesis_id(GenesisIdInput {
+            chain_id: CHAIN_ID,
+            chain_name: "A-TownChain Devnet",
+            network_id: DEVNET_NETWORK_ID,
+            genesis_height: 0,
+            initial_peers: &peers,
+            state_root: &state_root,
+            protocol_version: PROTOCOL_VERSION,
+            vm_version: VM_VERSION,
+        });
         Genesis {
             chain_id: CHAIN_ID.into(),
             chain_name: "A-TownChain Devnet".into(),
