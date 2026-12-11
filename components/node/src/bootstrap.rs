@@ -2,8 +2,8 @@
 //! Devnet bootstrap and ATC-STD-600 Chain Identity binding.
 
 use crate::identity::{
-    compute_genesis_id, verify_genesis_id, ChainIdentity, GenesisIdInput, CHAIN_ID, DEVNET_NETWORK_ID,
-    PROTOCOL_VERSION, VM_VERSION,
+    compute_genesis_id, verify_genesis_id, ChainIdentity, GenesisIdInput, CHAIN_ID,
+    DEVNET_NETWORK_ID, PROTOCOL_VERSION, VM_VERSION,
 };
 use crate::peers::PeerTable;
 use atc_algorithm::hash::atc_hash;
