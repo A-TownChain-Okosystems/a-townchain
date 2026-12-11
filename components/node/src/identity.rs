@@ -131,28 +131,32 @@ impl TransactionDomain {
 
 /// Genesis identity = HASH(CANONICAL_ENCODE(genesis_document)).
 /// The genesis_id itself is excluded from its own preimage.
-pub fn compute_genesis_id(
-    chain_id: &str,
-    chain_name: &str,
-    network_id: &str,
-    genesis_height: u64,
-    initial_peers: &[String],
-    state_root: &str,
-    protocol_version: &str,
-    vm_version: &str,
-) -> String {
-    let height = genesis_height.to_string();
-    let peers =
-        serde_json::to_string(initial_peers).expect("Vec<String> serialization cannot fail");
+pub struct GenesisIdInput<'a> {
+    pub chain_id: &'a str,
+    pub chain_name: &'a str,
+    pub network_id: &'a str,
+    pub genesis_height: u64,
+    pub initial_peers: &'a [String],
+    pub state_root: &'a str,
+    pub protocol_version: &'a str,
+    pub vm_version: &'a str,
+}
+
+/// Genesis identity = HASH(CANONICAL_ENCODE(genesis_document)).
+/// The genesis_id itself is excluded from its own preimage.
+pub fn compute_genesis_id(input: GenesisIdInput<'_>) -> String {
+    let height = input.genesis_height.to_string();
+    let peers = serde_json::to_string(input.initial_peers)
+        .expect("Vec<String> serialization cannot fail");
     let bytes = canonical_fields(&[
-        ("chain_id", chain_id),
-        ("chain_name", chain_name),
-        ("network_id", network_id),
+        ("chain_id", input.chain_id),
+        ("chain_name", input.chain_name),
+        ("network_id", input.network_id),
         ("genesis_height", height.as_str()),
         ("initial_peers", peers.as_str()),
-        ("state_root", state_root),
-        ("protocol_version", protocol_version),
-        ("vm_version", vm_version),
+        ("state_root", input.state_root),
+        ("protocol_version", input.protocol_version),
+        ("vm_version", input.vm_version),
     ]);
     hex_encode(&atc_hash(&bytes))
 }
@@ -167,16 +171,16 @@ pub fn verify_genesis_id(
     vm_version: &str,
 ) -> Result<(), IdentityError> {
     identity.validate()?;
-    let computed = compute_genesis_id(
-        &identity.chain_id,
+    let computed = compute_genesis_id(GenesisIdInput {
+        chain_id: &identity.chain_id,
         chain_name,
-        &identity.network_id,
+        network_id: &identity.network_id,
         genesis_height,
         initial_peers,
         state_root,
         protocol_version,
         vm_version,
-    );
+    });
     if identity.genesis_id != computed {
         return Err(IdentityError::GenesisMismatch {
             configured: identity.genesis_id.clone(),
@@ -216,42 +220,42 @@ mod tests {
     #[test]
     fn genesis_id_is_deterministic() {
         let p = peers();
-        let a = compute_genesis_id(
-            CHAIN_ID,
-            "A-TownChain Devnet",
-            DEVNET_NETWORK_ID,
-            0,
-            &p,
-            &"0".repeat(64),
-            PROTOCOL_VERSION,
-            VM_VERSION,
-        );
-        let b = compute_genesis_id(
-            CHAIN_ID,
-            "A-TownChain Devnet",
-            DEVNET_NETWORK_ID,
-            0,
-            &p,
-            &"0".repeat(64),
-            PROTOCOL_VERSION,
-            VM_VERSION,
-        );
+        let a = compute_genesis_id(GenesisIdInput {
+            chain_id: CHAIN_ID,
+            chain_name: "A-TownChain Devnet",
+            network_id: DEVNET_NETWORK_ID,
+            genesis_height: 0,
+            initial_peers: &p,
+            state_root: &"0".repeat(64),
+            protocol_version: PROTOCOL_VERSION,
+            vm_version: VM_VERSION,
+        });
+        let b = compute_genesis_id(GenesisIdInput {
+            chain_id: CHAIN_ID,
+            chain_name: "A-TownChain Devnet",
+            network_id: DEVNET_NETWORK_ID,
+            genesis_height: 0,
+            initial_peers: &p,
+            state_root: &"0".repeat(64),
+            protocol_version: PROTOCOL_VERSION,
+            vm_version: VM_VERSION,
+        });
         assert_eq!(a, b);
         assert_eq!(a.len(), 64);
     }
     #[test]
     fn identity_is_fail_closed() {
         let p = peers();
-        let id = compute_genesis_id(
-            CHAIN_ID,
-            "A-TownChain Devnet",
-            DEVNET_NETWORK_ID,
-            0,
-            &p,
-            &"0".repeat(64),
-            PROTOCOL_VERSION,
-            VM_VERSION,
-        );
+        let id = compute_genesis_id(GenesisIdInput {
+            chain_id: CHAIN_ID,
+            chain_name: "A-TownChain Devnet",
+            network_id: DEVNET_NETWORK_ID,
+            genesis_height: 0,
+            initial_peers: &p,
+            state_root: &"0".repeat(64),
+            protocol_version: PROTOCOL_VERSION,
+            vm_version: VM_VERSION,
+        });
         let i = ChainIdentity {
             chain_id: CHAIN_ID.into(),
             network_id: DEVNET_NETWORK_ID.into(),
