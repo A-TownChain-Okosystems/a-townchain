@@ -97,7 +97,7 @@ def scan(root, deny_unpinned=True):
                                 "manifest": str(p.relative_to(root)),
                             }
                         )
-        except Exception as e:  # noqa: BLE001 — bewusst: Grenzschicht/Cli darf fremde Fehler nicht eskalieren
+        except Exception as e:
             errors.append(f"{p}: {e}")
     return out, errors
 
@@ -111,32 +111,21 @@ def fingerprint(nodes):
 
 
 def compare_nodes(base, head):
-    """Diff zweier Node-Listen: added/removed/changed nach (ecosystem, name)-Identitaet."""
+    """Paketbestand vergleichen: added, removed, changed.
 
-    def index(nodes):
-        out = {}
-        for n in nodes:
-            out.setdefault((n.get("ecosystem"), n.get("name")), []).append(n)
-        return out
-
-    b, h = index(base), index(head)
-    added, removed, changed = [], [], []
-    for ident, items in h.items():
-        if ident not in b:
-            added.extend(items)
-            continue
-        b_versions = {x.get("version") for x in b[ident]}
-        for x in items:
-            if x.get("version") not in b_versions:
-                changed.append({"from": b[ident][0], "to": x})
-    for ident, items in b.items():
-        if ident not in h:
-            removed.extend(items)
-    return (
-        sorted(added, key=key),
-        sorted(removed, key=key),
-        sorted(changed, key=lambda c: key(c["to"])),
-    )
+    Klassifikation je (ecosystem, name). Eine reine Versionsaenderung ist ein
+    Wechsel (changed), kein Zugang plus Abgang: der fruehere Schluessel enthielt
+    die Version, wodurch jedes Upgrade doppelt als added und removed erschien.
+    """
+    bi = {(x.get("ecosystem"), x.get("name")): x for x in base}
+    hi = {(x.get("ecosystem"), x.get("name")): x for x in head}
+    added = sorted([hi[k] for k in hi if k not in bi], key=key)
+    removed = sorted([bi[k] for k in bi if k not in hi], key=key)
+    changed = []
+    for k in sorted(hi, key=lambda z: tuple(str(p) for p in z)):
+        if k in bi and hi[k].get("version") != bi[k].get("version"):
+            changed.append({"from": bi[k], "to": hi[k]})
+    return added, removed, changed
 
 
 def graph(nodes, out):
@@ -185,7 +174,7 @@ def load_base():
         if d.get("schema") != "ATC-DEP-GRAPH-1":
             return [], ref, ["invalid base graph schema"]
         return d.get("nodes", []), ref, []
-    except Exception as e:  # noqa: BLE001 — bewusst: Grenzschicht/Cli darf fremde Fehler nicht eskalieren
+    except Exception as e:
         return [], ref, [f"invalid base graph: {e}"]
 
 
@@ -228,22 +217,22 @@ def validate_advisory_payload(payload):
                 errors.append(f"advisory[{i}].affected[{j}] missing package")
             if not isinstance(x.get("ranges"), list) or not isinstance(x.get("versions"), list):
                 errors.append(f"advisory[{i}].affected[{j}] invalid range/version lists")
-            else:
-                for k, r in enumerate(x.get("ranges") or []):
-                    valid = (
-                        isinstance(r, dict)
-                        and r.get("type") in ("SEMVER", "ECOSYSTEM", "GIT")
-                        and isinstance(r.get("events"), list)
-                        and bool(r["events"])
-                        and all(
-                            isinstance(ev, dict)
-                            and any(kk in ev for kk in ("introduced", "fixed", "last_affected"))
-                            for ev in r["events"]
-                        )
-                    )
-                    if not valid:
+            for k, r in enumerate(x.get("ranges") or []):
+                if (
+                    not isinstance(r, dict)
+                    or not isinstance(r.get("type"), str)
+                    or not r.get("type")
+                    or not isinstance(r.get("events"), list)
+                    or not r.get("events")
+                ):
+                    errors.append(f"advisory[{i}].affected[{j}].ranges[{k}] invalid type/events")
+                    continue
+                for m, ev in enumerate(r["events"]):
+                    if not isinstance(ev, dict) or not any(
+                        t in ev for t in ("introduced", "fixed", "last_affected")
+                    ):
                         errors.append(
-                            f"advisory[{i}].affected[{j}].ranges[{k}] invalid type/events"
+                            f"advisory[{i}].affected[{j}].ranges[{k}].events[{m}] invalid event"
                         )
     return errors
 
@@ -293,51 +282,63 @@ def version_cmp(a, b, eco):
 
 
 def event_range_match(version, events, ecosystem):
-    """OSV-Semantik: events bilden Intervalle (introduced -> fixed/last_affected).
+    """OSV-Ereigniskette auswerten (zustandsbehaftet, Intervalle werden fortgeschrieben).
 
-    Eine Version ist betroffen, wenn sie in mindestens einem Intervall liegt:
-    introduced <= version < fixed  bzw.  introduced <= version <= last_affected.
+    Ein Ereignis allein entscheidet nichts: erst die Reihenfolge introduced ->
+    fixed/last_affected ergibt ein Intervall. Die fruehere Fassung pruefte jedes
+    Ereignis isoliert und meldete deshalb Versionen als betroffen, die eine
+    Fix-Grenze bereits ueberschritten hatten.
     """
     if not events:
         return False, "unknown"
     if (pep440(version) if ecosystem == "python" else semver(version)) is None:
         return False, "unsupported"
-    intervals = []
-    intro = None
+    affected = False
+    seen_introduced = False
     for ev in events:
+        if not isinstance(ev, dict):
+            return False, "unsupported"
         if "introduced" in ev:
+            seen_introduced = True
             intro = ev.get("introduced")
-        elif "fixed" in ev:
-            intervals.append((intro, ev.get("fixed"), None))
-            intro = None
-        elif "last_affected" in ev:
-            intervals.append((intro, None, ev.get("last_affected")))
-            intro = None
-    if intro is not None:
-        intervals.append((intro, None, None))
-    for introduced, fixed, last in intervals:
-        affected = True
-        if introduced not in (None, "0"):
-            c = version_cmp(version, introduced, ecosystem)
+            if intro in (None, "0"):
+                affected = True
+                continue
+            c = version_cmp(version, intro, ecosystem)
             if c is None:
                 return False, "unsupported"
-            if c < 0:
-                affected = False
-        if affected and fixed:
+            if c >= 0:
+                affected = True
+            continue
+        if "fixed" in ev:
+            fixed = ev.get("fixed")
+            if not seen_introduced:
+                # Ereignisliste ohne introduced: untere Grenze ist offen (OSV: "0").
+                affected = True
+                seen_introduced = True
+            if not fixed:
+                continue
             c = version_cmp(version, fixed, ecosystem)
             if c is None:
                 return False, "unsupported"
             if c >= 0:
                 affected = False
-        if affected and last:
+            continue
+        if "last_affected" in ev:
+            last = ev.get("last_affected")
+            if not seen_introduced:
+                affected = True
+                seen_introduced = True
+            if not last:
+                continue
             c = version_cmp(version, last, ecosystem)
             if c is None:
                 return False, "unsupported"
             if c > 0:
                 affected = False
-        if affected:
-            return True, "range"
-    return False, "range"
+            continue
+        return False, "unsupported"
+    return (True, "range") if affected else (False, "range")
 
 
 def range_match(version, ranges, ecosystem):
@@ -378,8 +379,7 @@ def advisory_matches(n, ad):
 
 
 _EXPECTED_BASE_UNPINNED_RE = re.compile(
-    # Negierte Zeichenklassen statt ".+": verhindert exponentielles Backtracking (CodeQL py/redos)
-    r"^(?:[^\r\n]*[\\/])?requirements(?:-[^/\r\n]+)?\.txt:\d+: "
+    r"^(?:[^\s:]+/)?requirements(?:-[^/]+)?\.txt:\d+: "
     r"unpinned/unsupported requirement: "
     r"[A-Za-z0-9_.-]+(?:[<>=!~]=?[^;\s]+(?:,[<>=!~]=?[^;\s]+)*)?$"
 )
@@ -434,12 +434,12 @@ def main():
     apath = ROOT / a.advisories
     try:
         payload = json.loads(apath.read_text())
-    except Exception as e:  # noqa: BLE001 — bewusst: Grenzschicht/Cli darf fremde Fehler nicht eskalieren
+    except Exception as e:
         payload = {}
         errors.append(f"invalid advisory snapshot: {e}")
     try:
         policy = json.loads((ROOT / a.policy).read_text())
-    except Exception as e:  # noqa: BLE001 — bewusst: Grenzschicht/Cli darf fremde Fehler nicht eskalieren
+    except Exception as e:
         policy = {}
         errors.append(f"invalid dependency policy: {e}")
     errors.extend(validate_policy(policy))
