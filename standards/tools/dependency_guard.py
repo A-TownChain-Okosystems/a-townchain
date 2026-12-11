@@ -292,7 +292,9 @@ def event_range_match(version, events, ecosystem):
     if parse(version) is None:
         return False, "unsupported"
 
-    affected = False
+    # OSV permits a range whose first event is fixed/last_affected:
+    # in that form the affected interval starts at the beginning of the ecosystem.
+    affected = events[0].get("introduced") is None
     for ev in events:
         if not isinstance(ev, dict):
             return False, "unsupported"
