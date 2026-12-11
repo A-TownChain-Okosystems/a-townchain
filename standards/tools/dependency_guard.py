@@ -361,7 +361,7 @@ def advisory_matches(n, ad):
 
 
 _EXPECTED_BASE_UNPINNED_RE = re.compile(
-    r"^.+requirements(?:-[^/]+)?\.txt:\d+: "
+    r"^.*requirements(?:-[^/]+)?\.txt:\d+: "
     r"unpinned/unsupported requirement: "
     r"[A-Za-z0-9_.-]+(?:[<>=!~]=?[^;\s]+(?:,[<>=!~]=?[^;\s]+)*)?$"
 )
