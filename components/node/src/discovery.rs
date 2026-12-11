@@ -152,8 +152,7 @@ impl PeerDiscovery {
 
 pub fn serve_discovery(addr: &str, mut discovery: PeerDiscovery) -> std::io::Result<()> {
     let listener = TcpListener::bind(addr)?;
-    for stream in listener.incoming() {
-        if let Ok(mut s) = stream {
+    for mut s in listener.incoming().flatten() {
             let mut reader = BufReader::new(s.try_clone()?);
             let mut line = String::new();
             if reader.read_line(&mut line).is_ok() {
@@ -163,7 +162,6 @@ pub fn serve_discovery(addr: &str, mut discovery: PeerDiscovery) -> std::io::Res
                     }
                 }
             }
-        }
     }
     Ok(())
 }
