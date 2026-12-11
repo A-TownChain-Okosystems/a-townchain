@@ -1,0 +1,83 @@
+name: Canonical Rust Package Validation
+
+on:
+  pull_request:
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/canonical-rust-package-validation.yml"
+      - "components/vm/**"
+      - "modules/atc-governance/**"
+      - "components/node/**"
+      - "components/sdk/**"
+      - "components/mining/**"
+  push:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/canonical-rust-package-validation.yml"
+      - "components/vm/**"
+      - "modules/atc-governance/**"
+      - "components/node/**"
+      - "components/sdk/**"
+      - "components/mining/**"
+  workflow_dispatch:
+
+# Read-only validation. Source remediation remains in separately reviewed PRs.
+permissions:
+  contents: read
+
+concurrency:
+  group: canonical-rust-validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  package-validation:
+    name: ${{ matrix.package }} validation
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: ATC-VM
+            manifest: components/vm/Cargo.toml
+          - package: ATC-Governance
+            manifest: modules/atc-governance/Cargo.toml
+          - package: ATC-Node
+            manifest: components/node/Cargo.toml
+          - package: ATC-SDK
+            manifest: components/sdk/Cargo.toml
+          - package: ATC-Mining
+            manifest: components/mining/Cargo.toml
+    steps:
+      - name: Checkout triggering source revision
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install stable Rust with required components
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Record exact source and toolchain
+        run: |
+          echo "SOURCE_SHA=$(git rev-parse HEAD)"
+          rustc --version
+          cargo --version
+
+      - name: Validate resolved workspace lock
+        run: cargo metadata --manifest-path Cargo.toml --format-version 1 --locked > /tmp/cargo-metadata.json
+
+      - name: Rust formatting gate
+        run: cargo fmt --manifest-path "${{ matrix.manifest }}" -- --check
+
+      - name: Compile package with locked workspace
+        run: cargo check --locked --manifest-path "${{ matrix.manifest }}" --all-targets
+
+      - name: Run package tests with locked workspace
+        run: cargo test --locked --manifest-path "${{ matrix.manifest }}" --all-targets
+
+      - name: Run Clippy
+        run: cargo clippy --locked --manifest-path "${{ matrix.manifest }}" --all-targets
