@@ -318,7 +318,6 @@ pub fn assemble(contract: &Path, vector: &Path, out_dir: &Path) -> Result<PathBu
     Ok(out)
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::simulate;
