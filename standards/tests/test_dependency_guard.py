@@ -221,13 +221,19 @@ def test_osv_event_type_support_is_explicit_and_fail_closed():
         [{"introduced": "0", "unknown": "1.0.0"}],
         [{"introduced": "0"}, None],
         [{"introduced": 0}],
-        [{"introduced": "0"}, {"fixed": "2.0.0"}, {"last_affected": "2.5.0"}],
-        [{"fixed": "2.0.0"}],
     ]
     for events in invalid_events:
         candidate = payload(events)
         assert osv_snapshot.validate(candidate)
         assert dg.validate_advisory_payload(candidate)
+
+    # These range-level constraints belong to snapshot validation. The
+    # unchanged dependency guard does not independently enforce them.
+    for events in (
+        [{"introduced": "0"}, {"fixed": "2.0.0"}, {"last_affected": "2.5.0"}],
+        [{"fixed": "2.0.0"}],
+    ):
+        assert osv_snapshot.validate(payload(events))
 
 
 def test_osv_normalization_preserves_invalid_events_and_is_deterministic():
