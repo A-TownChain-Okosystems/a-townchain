@@ -437,7 +437,7 @@ def test_osv_fetch_query_provenance_is_distinct():
     assert (
         query_sha
         != hashlib.sha256(
-            (json.dumps(raw, sort_keys=True, separators=(",", ":")) + "\\n").encode()
+            (json.dumps(raw, sort_keys=True, separators=(",", ":")) + "\n").encode()
         ).hexdigest()
     )
 
@@ -556,7 +556,7 @@ def test_osv_snapshot_cli_import_export_roundtrip_and_provenance(tmp_path):
     }]
     input_path = tmp_path / "osv-input.json"
     output_path = tmp_path / "snapshot" / "advisories.json"
-    input_bytes = (json.dumps(raw, sort_keys=True) + "\\n").encode()
+    input_bytes = (json.dumps(raw, sort_keys=True) + "\n").encode()
     input_path.write_bytes(input_bytes)
 
     script = ROOT / "tools" / "osv_snapshot.py"
@@ -580,7 +580,7 @@ def test_osv_snapshot_cli_import_export_roundtrip_and_provenance(tmp_path):
     ]
 
     # Exported JSON must be parseable and deterministic when re-encoded.
-    canonical = json.dumps(persisted, indent=2, sort_keys=True) + "\\n"
+    canonical = json.dumps(persisted, indent=2, sort_keys=True) + "\n"
     assert persisted_bytes.decode() == canonical
 
 
