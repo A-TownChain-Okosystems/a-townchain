@@ -45,9 +45,8 @@ def normalize(raw):
                     continue
                 events = []
                 for ev in r.get("events") or []:
-                    if isinstance(ev, dict):
-                        # Preserve complete event objects; validation rejects unknown keys.
-                        events.append(dict(ev))
+                    # Preserve malformed values too, so validation can reject rather than drop them.
+                    events.append(dict(ev) if isinstance(ev, dict) else ev)
                 if events:
                     ranges.append({"type": r.get("type"), "events": events})
             affected.append(
