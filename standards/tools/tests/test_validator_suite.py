@@ -279,6 +279,32 @@ class TestDependencyGuard:
         matched, mode = m.event_range_match("1.0.0", [], "cargo")
         assert matched is False
 
+        # fixed ist exklusiv; last_affected ist inklusiv.
+        assert m.event_range_match(
+            "1.4.9", [{"introduced": "1.0.0"}, {"fixed": "1.5.0"}], "cargo"
+        ) == (True, "range")
+        assert m.event_range_match(
+            "1.5.0", [{"introduced": "1.0.0"}, {"fixed": "1.5.0"}], "cargo"
+        ) == (False, "range")
+        assert m.event_range_match(
+            "1.5.0", [{"introduced": "1.0.0"}, {"last_affected": "1.5.0"}], "cargo"
+        ) == (True, "range")
+        assert m.event_range_match(
+            "1.5.1", [{"introduced": "1.0.0"}, {"last_affected": "1.5.0"}], "cargo"
+        ) == (False, "range")
+
+        # Mehrere Intervalle in einer Ereigniskette bleiben getrennt.
+        intervals = [
+            {"introduced": "1.0.0"},
+            {"fixed": "2.0.0"},
+            {"introduced": "3.0.0"},
+            {"fixed": "4.0.0"},
+        ]
+        assert m.event_range_match("1.5.0", intervals, "cargo") == (True, "range")
+        assert m.event_range_match("2.5.0", intervals, "cargo") == (False, "range")
+        assert m.event_range_match("3.5.0", intervals, "cargo") == (True, "range")
+        assert m.event_range_match("4.0.0", intervals, "cargo") == (False, "range")
+
     def test_graph_writes_output(self, tmp_path):
         m = load("tools/dependency_guard.py")
         nodes = [
