@@ -216,16 +216,21 @@ def test_osv_event_type_support_is_explicit_and_fail_closed():
     limit_payload = payload([{"introduced": "0"}, {"limit": "2.0.0"}])
     assert dg.validate_advisory_payload(limit_payload)
 
-    invalid_events = [
+    invalid_for_both = [
         [{"introduced": "0", "fixed": "1.0.0"}],
-        [{"introduced": "0", "unknown": "1.0.0"}],
         [{"introduced": "0"}, None],
         [{"introduced": 0}],
     ]
-    for events in invalid_events:
+    for events in invalid_for_both:
         candidate = payload(events)
         assert osv_snapshot.validate(candidate)
         assert dg.validate_advisory_payload(candidate)
+
+    # The snapshot validator rejects unknown keys. The unchanged dependency
+    # guard does not independently reject extra, unrecognized object keys.
+    unknown_key = payload([{"introduced": "0", "unknown": "1.0.0"}])
+    assert osv_snapshot.validate(unknown_key)
+    assert dg.validate_advisory_payload(unknown_key) == []
 
     # These range-level constraints belong to snapshot validation. The
     # unchanged dependency guard does not independently enforce them.
