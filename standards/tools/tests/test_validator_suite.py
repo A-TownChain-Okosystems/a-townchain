@@ -319,9 +319,7 @@ class TestDependencyGuard:
         errors = m.validate_advisory_payload(invalid)
         assert any("invalid event" in error for error in errors)
 
-        invalid["advisories"][0]["affected"][0]["ranges"][0]["events"] = [
-            {"introduced": 100}
-        ]
+        invalid["advisories"][0]["affected"][0]["ranges"][0]["events"] = [{"introduced": 100}]
         errors = m.validate_advisory_payload(invalid)
         assert any("invalid event" in error for error in errors)
 
