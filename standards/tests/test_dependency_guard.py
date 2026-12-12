@@ -534,3 +534,84 @@ def test_base_graph_classification_rejects_malformed_blocked_result():
     assert (
         dg.classify_base_graph_result({"status": "BLOCKED", "errors": []}) == "UNEXPECTED_FAILURE"
     )
+
+
+
+def test_osv_snapshot_cli_import_export_roundtrip_and_provenance(tmp_path):
+    import hashlib
+    import subprocess
+    import sys
+
+    raw = [{
+        "id": "GHSA-cli-roundtrip",
+        "summary": "CLI roundtrip fixture",
+        "affected": [{
+            "package": {"ecosystem": "npm", "name": "fixture"},
+            "ranges": [{
+                "type": "SEMVER",
+                "events": [{"introduced": "0"}, {"fixed": "2.0.0"}],
+            }],
+            "versions": ["1.0.0"],
+        }],
+    }]
+    input_path = tmp_path / "osv-input.json"
+    output_path = tmp_path / "snapshot" / "advisories.json"
+    input_bytes = (json.dumps(raw, sort_keys=True) + "\\n").encode()
+    input_path.write_bytes(input_bytes)
+
+    script = ROOT / "tools" / "osv_snapshot.py"
+    proc = subprocess.run(
+        [
+            sys.executable, str(script),
+            "--input", str(input_path),
+            "--output", str(output_path),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+    persisted_bytes = output_path.read_bytes()
+    persisted = json.loads(persisted_bytes)
+    assert persisted["schema"] == "ATC-DEP-ADVISORY-1"
+    assert persisted["source"]["input_sha256"] == hashlib.sha256(input_bytes).hexdigest()
+    assert persisted["advisories"][0]["affected"][0]["ranges"][0]["events"] == [
+        {"introduced": "0"}, {"fixed": "2.0.0"}
+    ]
+
+    # Exported JSON must be parseable and deterministic when re-encoded.
+    canonical = json.dumps(persisted, indent=2, sort_keys=True) + "\\n"
+    assert persisted_bytes.decode() == canonical
+
+
+def test_osv_snapshot_cli_rejects_invalid_event_without_persisting(tmp_path):
+    import subprocess
+    import sys
+
+    raw = [{
+        "id": "GHSA-cli-invalid",
+        "affected": [{
+            "package": {"ecosystem": "npm", "name": "fixture"},
+            "ranges": [{
+                "type": "SEMVER",
+                "events": [{"introduced": "0", "unknown": "1.0.0"}],
+            }],
+        }],
+    }]
+    input_path = tmp_path / "osv-invalid.json"
+    output_path = tmp_path / "snapshot" / "advisories.json"
+    input_path.write_text(json.dumps(raw), encoding="utf-8")
+
+    script = ROOT / "tools" / "osv_snapshot.py"
+    proc = subprocess.run(
+        [
+            sys.executable, str(script),
+            "--input", str(input_path),
+            "--output", str(output_path),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "invalid normalized advisory snapshot" in proc.stderr
+    assert not output_path.exists()
