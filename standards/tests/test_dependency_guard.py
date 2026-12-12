@@ -300,7 +300,7 @@ def test_osv_snapshot_normalization():
         }
     ]
     out = osv_snapshot.normalize(raw)
-    assert out[0]["affected"][0]["ranges"][0]["events"][0]["introduced"] == "0"
+    assert out[0]["affected"][0]["ranges"][0]["events"][0] == {"introduced": "0"}
 
 
 def test_spdx_sbom_module_imports():
