@@ -207,6 +207,7 @@ def test_osv_limit_is_preserved_and_range_rules_are_strict():
 
     invalid_event_payloads = [
         payload([{"introduced": "0", "unexpected": "x"}]),
+        payload([{"introduced": "0"}, None]),
         payload([{"introduced": "0"}, {"fixed": "2.0.0"}, {"last_affected": "2.5.0"}]),
         payload([{"fixed": "2.0.0"}]),
         payload([{"introduced": 0}]),
