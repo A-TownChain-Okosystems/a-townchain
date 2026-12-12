@@ -109,5 +109,10 @@ def main() -> int:
     return 0 if not fails else 1
 
 
+def test_ci_dependency_governance() -> None:
+    """Pytest entry point; keep the script executable without exiting during collection."""
+    assert main() == 0
+
+
 if __name__ == "__main__":
     sys.exit(main())

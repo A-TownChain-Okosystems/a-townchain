@@ -282,6 +282,47 @@ class TestDependencyGuard:
         matched, mode = m.event_range_match("1.0.0", [], "cargo")
         assert matched is False
 
+    def test_validate_advisory_payload_requires_exactly_one_string_event(self):
+        m = load("tools/dependency_guard.py")
+        payload = {
+            "schema": m.ADVISORY_SCHEMA,
+            "source": {"format": "OSV", "input_sha256": "0" * 64},
+            "advisories": [
+                {
+                    "id": "GHSA-fixture",
+                    "severity": "high",
+                    "affected": [
+                        {
+                            "ecosystem": "cargo",
+                            "package": "fixture",
+                            "ranges": [
+                                {
+                                    "type": "SEMVER",
+                                    "events": [
+                                        {"introduced": "1.0.0"},
+                                        {"fixed": "1.2.0"},
+                                    ],
+                                }
+                            ],
+                            "versions": [],
+                        }
+                    ],
+                }
+            ],
+        }
+        assert m.validate_advisory_payload(payload) == []
+
+        invalid = json.loads(json.dumps(payload))
+        invalid["advisories"][0]["affected"][0]["ranges"][0]["events"] = [
+            {"introduced": "1.0.0", "fixed": "1.2.0"}
+        ]
+        errors = m.validate_advisory_payload(invalid)
+        assert any("invalid event" in error for error in errors)
+
+        invalid["advisories"][0]["affected"][0]["ranges"][0]["events"] = [{"introduced": 100}]
+        errors = m.validate_advisory_payload(invalid)
+        assert any("invalid event" in error for error in errors)
+
     def test_graph_writes_output(self, tmp_path):
         m = load("tools/dependency_guard.py")
         nodes = [
