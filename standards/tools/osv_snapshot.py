@@ -47,9 +47,9 @@ def normalize(raw):
                     if isinstance(ev, dict):
                         events.append(
                             {
-                                "introduced": ev.get("introduced"),
-                                "fixed": ev.get("fixed"),
-                                "last_affected": ev.get("last_affected"),
+                                name: ev[name]
+                                for name in ("introduced", "fixed", "last_affected")
+                                if name in ev
                             }
                         )
                 if events:
