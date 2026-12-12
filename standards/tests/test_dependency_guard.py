@@ -175,6 +175,55 @@ def test_osv_event_schema_requires_exactly_one_string_boundary():
     assert osv_snapshot.validate(valid) == []
 
 
+
+def test_osv_limit_is_preserved_and_range_rules_are_strict():
+    import sys
+
+    sys.path.insert(0, str(ROOT / "tools"))
+    import osv_snapshot
+
+    def payload(events):
+        return {
+            "schema": "ATC-DEP-ADVISORY-1",
+            "source": {"format": "OSV", "input_sha256": "0" * 64},
+            "advisories": [{
+                "id": "GHSA-limit-fixture",
+                "severity": "high",
+                "affected": [{
+                    "ecosystem": "npm",
+                    "package": "fixture",
+                    "versions": [],
+                    "ranges": [{"type": "SEMVER", "events": events}],
+                }],
+            }],
+        }
+
+    valid_events = [
+        {"introduced": "0"},
+        {"limit": "2.0.0"},
+        {"limit": "3.0.0"},
+    ]
+    assert osv_snapshot.validate(payload(valid_events)) == []
+
+    invalid_event_payloads = [
+        payload([{"introduced": "0", "unexpected": "x"}]),
+        payload([{"introduced": "0"}, {"fixed": "2.0.0"}, {"last_affected": "2.5.0"}]),
+        payload([{"fixed": "2.0.0"}]),
+        payload([{"introduced": 0}]),
+    ]
+    for candidate in invalid_event_payloads:
+        assert osv_snapshot.validate(candidate)
+
+    raw = [{
+        "id": "GHSA-limit-fixture",
+        "affected": [{
+            "package": {"ecosystem": "npm", "name": "fixture"},
+            "ranges": [{"type": "SEMVER", "events": valid_events}],
+        }],
+    }]
+    normalized = osv_snapshot.normalize(raw)
+    assert normalized[0]["affected"][0]["ranges"][0]["events"] == valid_events
+
 def test_osv_fetch_cvss_numeric_severity_mapping():
     import sys
 
