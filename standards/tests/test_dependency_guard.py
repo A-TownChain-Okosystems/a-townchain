@@ -131,6 +131,50 @@ def test_osv_snapshot_validation_rejects_invalid_range_type_and_event():
     assert any("invalid event" in x for x in errors)
 
 
+
+def test_osv_event_schema_requires_exactly_one_string_boundary():
+    import sys
+
+    sys.path.insert(0, str(ROOT / "tools"))
+    import dependency_guard as dg
+    import osv_snapshot
+
+    def payload(event):
+        return {
+            "schema": "ATC-DEP-ADVISORY-1",
+            "source": {"format": "OSV", "input_sha256": "0" * 64},
+            "advisories": [
+                {
+                    "id": "GHSA-event-schema",
+                    "severity": "high",
+                    "affected": [
+                        {
+                            "ecosystem": "npm",
+                            "package": "fixture",
+                            "versions": [],
+                            "ranges": [{"type": "SEMVER", "events": [event]}],
+                        }
+                    ],
+                }
+            ],
+        }
+
+    invalid_events = [
+        {"introduced": "0", "fixed": "1.0.0"},
+        {},
+        {"introduced": 0},
+        {"last_affected": None},
+    ]
+    for event in invalid_events:
+        candidate = payload(event)
+        assert any("invalid event" in error for error in dg.validate_advisory_payload(candidate))
+        assert any("invalid event" in error for error in osv_snapshot.validate(candidate))
+
+    valid = payload({"introduced": "0"})
+    assert dg.validate_advisory_payload(valid) == []
+    assert osv_snapshot.validate(valid) == []
+
+
 def test_osv_fetch_cvss_numeric_severity_mapping():
     import sys
 
