@@ -232,7 +232,16 @@ def validate_advisory_payload(payload):
                         not isinstance(ev, dict)
                         or sum(t in ev for t in ("introduced", "fixed", "last_affected")) != 1
                         or not isinstance(
-                            ev.get(next((t for t in ("introduced", "fixed", "last_affected") if t in ev), "")),
+                            ev.get(
+                                next(
+                                    (
+                                        t
+                                        for t in ("introduced", "fixed", "last_affected")
+                                        if t in ev
+                                    ),
+                                    "",
+                                )
+                            ),
                             str,
                         )
                     ):
