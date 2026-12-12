@@ -228,8 +228,13 @@ def validate_advisory_payload(payload):
                     errors.append(f"advisory[{i}].affected[{j}].ranges[{k}] invalid type/events")
                     continue
                 for m, ev in enumerate(r["events"]):
-                    if not isinstance(ev, dict) or not any(
-                        t in ev for t in ("introduced", "fixed", "last_affected")
+                    if (
+                        not isinstance(ev, dict)
+                        or sum(t in ev for t in ("introduced", "fixed", "last_affected")) != 1
+                        or not isinstance(
+                            ev.get(next((t for t in ("introduced", "fixed", "last_affected") if t in ev), "")),
+                            str,
+                        )
                     ):
                         errors.append(
                             f"advisory[{i}].affected[{j}].ranges[{k}].events[{m}] invalid event"
