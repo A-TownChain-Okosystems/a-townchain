@@ -176,10 +176,11 @@ def test_osv_event_schema_requires_exactly_one_string_boundary():
 
 
 
-def test_osv_limit_is_preserved_and_range_rules_are_strict():
+def test_osv_event_type_support_is_explicit_and_fail_closed():
     import sys
 
     sys.path.insert(0, str(ROOT / "tools"))
+    import dependency_guard as dg
     import osv_snapshot
 
     def payload(events):
@@ -187,7 +188,7 @@ def test_osv_limit_is_preserved_and_range_rules_are_strict():
             "schema": "ATC-DEP-ADVISORY-1",
             "source": {"format": "OSV", "input_sha256": "0" * 64},
             "advisories": [{
-                "id": "GHSA-limit-fixture",
+                "id": "GHSA-event-matrix",
                 "severity": "high",
                 "affected": [{
                     "ecosystem": "npm",
@@ -198,32 +199,67 @@ def test_osv_limit_is_preserved_and_range_rules_are_strict():
             }],
         }
 
-    valid_events = [
-        {"introduced": "0"},
-        {"limit": "2.0.0"},
-        {"limit": "3.0.0"},
+    # The snapshot schema recognizes all four OSV boundary keys.
+    supported_snapshot_events = [
+        [{"introduced": "0"}],
+        [{"introduced": "0"}, {"fixed": "2.0.0"}],
+        [{"introduced": "0"}, {"last_affected": "2.0.0"}],
+        [{"introduced": "0"}, {"limit": "2.0.0"}],
     ]
-    assert osv_snapshot.validate(payload(valid_events)) == []
+    for events in supported_snapshot_events:
+        assert osv_snapshot.validate(payload(events)) == []
 
-    invalid_event_payloads = [
-        payload([{"introduced": "0", "unexpected": "x"}]),
-        payload([{"introduced": "0"}, None]),
-        payload([{"introduced": "0"}, {"fixed": "2.0.0"}, {"last_affected": "2.5.0"}]),
-        payload([{"fixed": "2.0.0"}]),
-        payload([{"introduced": 0}]),
+    # The dependency guard intentionally supports only the three implemented
+    # range operators. 'limit' must not pass into evaluation as if implemented.
+    for events in supported_snapshot_events[:3]:
+        assert dg.validate_advisory_payload(payload(events)) == []
+    limit_payload = payload([{"introduced": "0"}, {"limit": "2.0.0"}])
+    assert dg.validate_advisory_payload(limit_payload)
+
+    invalid_events = [
+        [{"introduced": "0", "fixed": "1.0.0"}],
+        [{"introduced": "0", "unknown": "1.0.0"}],
+        [{"introduced": "0"}, None],
+        [{"introduced": 0}],
+        [{"introduced": "0"}, {"fixed": "2.0.0"}, {"last_affected": "2.5.0"}],
+        [{"fixed": "2.0.0"}],
     ]
-    for candidate in invalid_event_payloads:
+    for events in invalid_events:
+        candidate = payload(events)
         assert osv_snapshot.validate(candidate)
+        assert dg.validate_advisory_payload(candidate)
+
+
+def test_osv_normalization_preserves_invalid_events_and_is_deterministic():
+    import sys
+
+    sys.path.insert(0, str(ROOT / "tools"))
+    import osv_snapshot
 
     raw = [{
-        "id": "GHSA-limit-fixture",
+        "id": "GHSA-roundtrip-fixture",
         "affected": [{
             "package": {"ecosystem": "npm", "name": "fixture"},
-            "ranges": [{"type": "SEMVER", "events": valid_events}],
+            "ranges": [{
+                "type": "SEMVER",
+                "events": [
+                    {"introduced": "0"},
+                    {"limit": "2.0.0"},
+                    None,
+                    {"unexpected": "value"},
+                ],
+            }],
         }],
     }]
+
     normalized = osv_snapshot.normalize(raw)
-    assert normalized[0]["affected"][0]["ranges"][0]["events"] == valid_events
+    events = normalized[0]["affected"][0]["ranges"][0]["events"]
+    assert events == raw[0]["affected"][0]["ranges"][0]["events"]
+
+    encoded = json.dumps(normalized, sort_keys=True, separators=(",", ":"))
+    decoded = json.loads(encoded)
+    assert decoded == normalized
+    assert json.dumps(decoded, sort_keys=True, separators=(",", ":")) == encoded
 
 def test_osv_fetch_cvss_numeric_severity_mapping():
     import sys
