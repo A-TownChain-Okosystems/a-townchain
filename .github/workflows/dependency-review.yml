@@ -26,6 +26,7 @@ jobs:
           set -euo pipefail
           git cat-file -e "${GITHUB_BASE_SHA}^{commit}"
           git cat-file -e "${GITHUB_HEAD_SHA}^{commit}"
+          python3 -m unittest discover -s tools/tests -p "test_dependency_review.py" -v
           python3 tools/dependency_review.py \
             --base "$GITHUB_BASE_SHA" \
             --head "$GITHUB_HEAD_SHA" \
