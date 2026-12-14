@@ -39,14 +39,18 @@ def run(*args: str, input: str | None = None) -> str:
     return p.stdout
 
 
+def validate_commit_ref(ref: str, label: str) -> str:
+    if not re.fullmatch(r"[0-9a-fA-F]{40}", ref):
+        raise ValueError(f"{label} must be a full 40-character commit SHA")
+    run("git", "cat-file", "-e", f"{ref}^{{commit}}")
+    return ref
+
+
 def files_at(ref: str) -> list[str]:
     return run("git", "ls-tree", "-r", "--name-only", ref).splitlines()
 
 
 def read_at(ref: str, path: str) -> str | None:
-    if ref == "HEAD":
-        p = ROOT / path
-        return p.read_text(encoding="utf-8") if p.is_file() else None
     try:
         return run("git", "show", f"{ref}:{path}")
     except RuntimeError:
@@ -176,6 +180,7 @@ def action_graph(ref: str, paths: list[str], graph: dict):
 
 
 def snapshot(ref: str) -> dict:
+    validate_commit_ref(ref, "snapshot ref")
     paths = files_at(ref)
     graph = {}
     cargo_graph(ref, paths, graph)
@@ -228,7 +233,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--output", default="dependency-graph.json")
     ap.add_argument("--base")
-    ap.add_argument("--head", default="HEAD")
+    ap.add_argument("--head", required=True, help="full 40-character PR head commit SHA")
     args = ap.parse_args()
 
     head = snapshot(args.head)
