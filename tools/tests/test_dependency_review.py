@@ -41,7 +41,7 @@ class CommitIdentityTests(unittest.TestCase):
             if args[:3] == ("git", "cat-file", "-e"):
                 return ""
             if args[:3] == ("git", "ls-tree", "-r"):
-                return "package.json\\n"
+                return "package.json\n"
             if args[:2] == ("git", "show"):
                 return json.dumps({"dependencies": {"tiny-lib": "1.0.0"}})
             raise AssertionError(f"unexpected command: {args}")
