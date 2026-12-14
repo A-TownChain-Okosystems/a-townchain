@@ -21,8 +21,15 @@ jobs:
       - name: Standalone dependency graph and review
         env:
           GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          python3 tools/dependency_review.py --base "$GITHUB_BASE_SHA" --head HEAD --output dependency-graph.json
+          set -euo pipefail
+          git cat-file -e "${GITHUB_BASE_SHA}^{commit}"
+          git cat-file -e "${GITHUB_HEAD_SHA}^{commit}"
+          python3 tools/dependency_review.py \
+            --base "$GITHUB_BASE_SHA" \
+            --head "$GITHUB_HEAD_SHA" \
+            --output dependency-graph.json
       - name: Upload dependency graph evidence
         if: always()
         uses: actions/upload-artifact@v4
