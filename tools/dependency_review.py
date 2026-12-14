@@ -3,7 +3,7 @@
 
 Builds a repository-local dependency inventory from manifests/lockfiles and
 GitHub Actions workflow references. For pull requests it compares the base
-commit with HEAD and queries OSV for every newly introduced/changed exact
+explicit base/head commit SHAs and queries OSV for every newly introduced/changed exact
 dependency version. The gate fails closed on malformed manifests or OSV
 transport errors.
 """
