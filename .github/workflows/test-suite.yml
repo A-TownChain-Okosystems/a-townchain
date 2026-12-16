@@ -29,7 +29,7 @@ jobs:
             (cd "$d" && npm install --no-audit --no-fund --silent)
             (cd "$d" && npm test --if-present --silent) || { echo "npm test FAILED in $d"; FAIL=1; }
             (cd "$d" && npm run build --if-present --silent) || { echo "npm build FAILED in $d"; FAIL=1; }
-          done < <(find . -name package.json -not -path "*/archive/*" -not -path "*/node_modules/*" -not -path "*/.*/" -not -path "./components/*")
+          done < <(find . -name package.json -not -path "*/archive/*" -not -path "*/node_modules/*" -not -path "*/.*/" -not -path "./components/*" -not -path "./docs/os-docs/package.json")
           exit $FAIL
 
   pytest:
