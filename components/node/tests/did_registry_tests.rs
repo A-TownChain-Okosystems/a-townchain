@@ -26,7 +26,11 @@ fn envelope(k: &WalletKey, sender: &str, nonce: u64) -> TxEnvelope {
         poh_hash: [3u8; 32],
     };
     let signature = tx.sign(k).unwrap();
-    TxEnvelope { tx, public_key: k.public_key(), signature }
+    TxEnvelope {
+        tx,
+        public_key: k.public_key(),
+        signature,
+    }
 }
 
 fn sign_raw(k: &WalletKey, message: &[u8]) -> [u8; 64] {
@@ -40,7 +44,10 @@ fn strikter_mempool_lehnt_unbekannte_did_ab() {
     let policy = IdentityPolicy::strict(DidRegistry::new());
     let mut pool = Mempool::with_policy(10, policy);
     let did = k.address();
-    assert_eq!(pool.admit(envelope(&k, &did, 0)), Err(MempoolError::UnknownDid));
+    assert_eq!(
+        pool.admit(envelope(&k, &did, 0)),
+        Err(MempoolError::UnknownDid)
+    );
 }
 
 #[test]

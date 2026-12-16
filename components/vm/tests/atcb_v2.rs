@@ -323,13 +323,21 @@ fn rollback_assert_nach_store_mit_gefuelltem_ausgangszustand() {
     // Lauf 1: fuellt Slot 0 und Slot 9, bestaetigt den Zustand.
     assert!(vm.run().is_ok(), "erster Lauf muss bestaetigen");
     let vorher = vm.state().to_vec();
-    assert_eq!(vorher.len(), 10, "Ausgangszustand muss gefuellt sein: {vorher:?}");
+    assert_eq!(
+        vorher.len(),
+        10,
+        "Ausgangszustand muss gefuellt sein: {vorher:?}"
+    );
     assert_eq!(vorher[0], 1);
     assert_eq!(vorher[9], 7);
 
     // Lauf 2: schreibt Slot 12 und scheitert an ASSERT.
     assert_eq!(vm.run(), Err(VmError::AssertFailed));
-    assert_eq!(vm.state(), vorher.as_slice(), "Zustand muss exakt dem Ausgangszustand entsprechen");
+    assert_eq!(
+        vm.state(),
+        vorher.as_slice(),
+        "Zustand muss exakt dem Ausgangszustand entsprechen"
+    );
     assert_eq!(vm.state().len(), 10, "Slot 12 darf nicht uebrig bleiben");
     assert_eq!(vm.state()[0], 1, "bestehender Eintrag 0 veraendert");
     assert_eq!(vm.state()[9], 7, "bestehender Eintrag 9 veraendert");
@@ -351,10 +359,18 @@ fn rollback_revert_nach_speicherwachstum_mit_gefuelltem_ausgangszustand() {
 
     assert!(vm.run().is_ok(), "erster Lauf muss bestaetigen");
     let vorher = vm.state().to_vec();
-    assert_eq!(vorher.len(), 10, "Ausgangszustand muss gefuellt sein: {vorher:?}");
+    assert_eq!(
+        vorher.len(),
+        10,
+        "Ausgangszustand muss gefuellt sein: {vorher:?}"
+    );
 
     assert_eq!(vm.run(), Err(VmError::Reverted(0x0100)));
-    assert_eq!(vm.state(), vorher.as_slice(), "neue Eintraege muessen verschwunden sein");
+    assert_eq!(
+        vm.state(),
+        vorher.as_slice(),
+        "neue Eintraege muessen verschwunden sein"
+    );
     assert_eq!(vm.state().len(), 10, "Speicher darf nicht gewachsen sein");
     assert_eq!(vm.state()[0], 1);
     assert_eq!(vm.state()[9], 7);

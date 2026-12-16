@@ -134,14 +134,30 @@ pub fn build(files: &[(String, Program)]) -> Project {
 
 /// Kanonische Sprach-Builtins der Kette (WAL-Typen, keine Projektdeklaration).
 const CANONICAL_TYPES: &[&str] = &[
-    "Address", "Hash", "Bytes", "Signature", "PublicKey", "Timestamp", "Amount", "TokenId",
+    "Address",
+    "Hash",
+    "Bytes",
+    "Signature",
+    "PublicKey",
+    "Timestamp",
+    "Amount",
+    "TokenId",
 ];
 
 /// Kanonische Host-Funktionen (Krypto, Umgebung). Sie werden nicht in ATCLang
 /// deklariert, sondern von der Runtime bereitgestellt; ein Import ist zulaessig.
 const CANONICAL_FUNCS: &[&str] = &[
-    "sha256", "keccak256", "blake2b", "msg_sender", "now", "self_address", "balance_of",
-    "ed25519_verify", "secp256k1_verify", "verify_signature", "hash_concat",
+    "sha256",
+    "keccak256",
+    "blake2b",
+    "msg_sender",
+    "now",
+    "self_address",
+    "balance_of",
+    "ed25519_verify",
+    "secp256k1_verify",
+    "verify_signature",
+    "hash_concat",
 ];
 
 impl Project {
@@ -180,8 +196,7 @@ impl Project {
         // 1. Vertragsnamen muessen projektweit eindeutig sein.
         for (name, entries) in &self.contracts {
             if entries.len() > 1 {
-                let mut paths: Vec<&str> =
-                    entries.iter().map(|e| e.path.as_str()).collect();
+                let mut paths: Vec<&str> = entries.iter().map(|e| e.path.as_str()).collect();
                 paths.sort_unstable();
                 report.warnings.push(format!(
                     "contract {name} ist {}x im Projekt deklariert ({}) — pro Datei geprueft, projektweit mehrdeutig",
@@ -387,7 +402,10 @@ mod tests {
 
     #[test]
     fn unbekannte_basis_wird_gemeldet() {
-        let project = index(&[("a.atc", "contract T : Fehlt { fn f() -> int { return 1; } }")]);
+        let project = index(&[(
+            "a.atc",
+            "contract T : Fehlt { fn f() -> int { return 1; } }",
+        )]);
         let r = project.check();
         assert!(
             r.warnings.iter().any(|w| w.contains("erbt von 'Fehlt'")),
@@ -489,7 +507,10 @@ mod tests {
     fn import_aus_anderer_datei_loest_auf() {
         let project = index(&[
             ("types.atc", "struct Verdict { ok: bool }"),
-            ("a.atc", "use ATC::Types::Verdict\ncontract T { fn f(v: Verdict) -> bool { return v.ok; } }"),
+            (
+                "a.atc",
+                "use ATC::Types::Verdict\ncontract T { fn f(v: Verdict) -> bool { return v.ok; } }",
+            ),
         ]);
         let r = project.check();
         assert!(

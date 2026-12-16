@@ -64,7 +64,11 @@ pub struct StorageLayout {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StorageError {
     /// Derselbe `Vertrag::Feld`-Schluessel wurde zweimal vergeben.
-    DuplicateSlot { key: String, index: u16, previous: u16 },
+    DuplicateSlot {
+        key: String,
+        index: u16,
+        previous: u16,
+    },
     /// Mehr Felder als Slots adressierbar sind.
     TooManySlots { count: usize },
     /// Feld ohne Typangabe; fail-closed statt Raten.
@@ -74,7 +78,11 @@ pub enum StorageError {
 impl std::fmt::Display for StorageError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::DuplicateSlot { key, index, previous } => write!(
+            Self::DuplicateSlot {
+                key,
+                index,
+                previous,
+            } => write!(
                 f,
                 "Storage-Slot doppelt vergeben: {key} (Index {index}, bereits {previous})"
             ),
@@ -122,8 +130,14 @@ impl StorageLayout {
             if let Stmt::Contract { name, body, .. } = stmt {
                 for item in body {
                     match item {
-                        Stmt::State { name: field, ty, .. } => {
-                            fields.push((format!("{name}::{field}"), ty.name.clone(), field.clone()));
+                        Stmt::State {
+                            name: field, ty, ..
+                        } => {
+                            fields.push((
+                                format!("{name}::{field}"),
+                                ty.name.clone(),
+                                field.clone(),
+                            ));
                         }
                         Stmt::StateBlock { fields: block, .. } => {
                             for (field, ty, _) in block {
@@ -144,7 +158,9 @@ impl StorageLayout {
         fields.sort_by(|a, b| a.0.cmp(&b.0));
 
         if fields.len() > u16::MAX as usize {
-            return Err(StorageError::TooManySlots { count: fields.len() });
+            return Err(StorageError::TooManySlots {
+                count: fields.len(),
+            });
         }
 
         let mut slots: Vec<StorageSlot> = Vec::with_capacity(fields.len());
@@ -255,9 +271,7 @@ mod tests {
 
     #[test]
     fn felder_bekommen_feste_slots_in_sortierter_ordnung() {
-        let l = layout(
-            "contract Token { state supply: u256 state owner: Address }",
-        );
+        let l = layout("contract Token { state supply: u256 state owner: Address }");
         assert_eq!(l.version, LAYOUT_VERSION);
         assert_eq!(l.slot_count(), 2);
         // Sortiert nach Feldname: owner < supply
@@ -280,15 +294,16 @@ mod tests {
     fn deklarationsreihenfolge_aendert_keine_adresse() {
         let a = layout("contract Token { state a: u64 state b: u64 }");
         let b = layout("contract Token { state b: u64 state a: u64 }");
-        assert_eq!(a.slot_of("Token", "a").unwrap().index, b.slot_of("Token", "a").unwrap().index);
+        assert_eq!(
+            a.slot_of("Token", "a").unwrap().index,
+            b.slot_of("Token", "a").unwrap().index
+        );
         assert_eq!(a.layout_hash(), b.layout_hash());
     }
 
     #[test]
     fn vertraege_teilen_sich_einen_slot_raum_ohne_kollision() {
-        let l = layout(
-            "contract Alpha { state x: u64 } contract Beta { state x: u64 }",
-        );
+        let l = layout("contract Alpha { state x: u64 } contract Beta { state x: u64 }");
         assert_eq!(l.slot_count(), 2);
         assert_ne!(
             l.slot_of("Alpha", "x").unwrap().index,
@@ -332,7 +347,10 @@ mod tests {
         let l = layout("contract Token { state owner: Address }");
         let h = l.layout_hash();
         assert_eq!(h.len(), 64);
-        assert_eq!(h, layout("contract Token { state owner: Address }").layout_hash());
+        assert_eq!(
+            h,
+            layout("contract Token { state owner: Address }").layout_hash()
+        );
         assert_ne!(
             h,
             layout("contract Token { state owner: Address state extra: u64 }").layout_hash()
@@ -351,7 +369,11 @@ mod tests {
         assert!(l.slot_count() > 0, "Basisvertrag sollte Zustand haben");
         let mut seen = BTreeSet::new();
         for s in &l.slots {
-            assert!(seen.insert((s.contract.clone(), s.field.clone())), "Kollision {}", s.field);
+            assert!(
+                seen.insert((s.contract.clone(), s.field.clone())),
+                "Kollision {}",
+                s.field
+            );
             assert_eq!(s.offset, s.index as u32 * SLOT_BYTES);
         }
     }

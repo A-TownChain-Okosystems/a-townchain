@@ -342,7 +342,11 @@ fn emit_storage(target: &str) -> ExitCode {
                     json_quote(&label),
                     layout.slot_count(),
                     layout.storage_bytes(),
-                    if layout.is_s1_executable() { "yes" } else { "no" }
+                    if layout.is_s1_executable() {
+                        "yes"
+                    } else {
+                        "no"
+                    }
                 );
             }
             Err(e) => {

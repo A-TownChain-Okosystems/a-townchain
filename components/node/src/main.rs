@@ -37,7 +37,9 @@ fn main() -> std::io::Result<()> {
         peers.len(),
         addr
     );
-    let kette = std::sync::Arc::new(std::sync::Mutex::new(atc_node::chain::Chain::from_genesis(&genesis)));
+    let kette = std::sync::Arc::new(std::sync::Mutex::new(atc_node::chain::Chain::from_genesis(
+        &genesis,
+    )));
     {
         // Vergifteter Lock ist ein Sicherheitszustand, kein Programmierfehler:
         // fail closed statt panic, damit kein Weiterbetrieb mit unklarem Zustand.
@@ -84,10 +86,7 @@ fn main() -> std::io::Result<()> {
             };
             st.validators = engine.validator_set().active_validators().len();
             st.quorum_power = engine.required_power();
-            st.height = konsens_kette
-                .lock()
-                .map(|k| k.height())
-                .unwrap_or_default();
+            st.height = konsens_kette.lock().map(|k| k.height()).unwrap_or_default();
         }
         loop {
             std::thread::sleep(Duration::from_secs(2));

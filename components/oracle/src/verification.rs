@@ -11,7 +11,10 @@
 //! Test-Code (siehe tests/oracle_new_tests.rs), nie in den Produktionspfad.
 
 use ed25519_dalek::{Signature as EdSignature, VerifyingKey as EdVerifyingKey};
-use secp256k1::{ecdsa::Signature as SecpSignature, Message as SecpMessage, PublicKey as SecpPublicKey, Secp256k1};
+use secp256k1::{
+    ecdsa::Signature as SecpSignature, Message as SecpMessage, PublicKey as SecpPublicKey,
+    Secp256k1,
+};
 use sha2::{Digest, Sha256};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,7 +27,12 @@ pub enum VerificationError {
 
 /// Signatur-Verifikations Adapter Interface (REQ-TUD-011 konform)
 pub trait SignatureVerifierAdapter {
-    fn verify_signature(&self, message: &[u8], signature: &[u8], pubkey: &[u8]) -> Result<bool, VerificationError>;
+    fn verify_signature(
+        &self,
+        message: &[u8],
+        signature: &[u8],
+        pubkey: &[u8],
+    ) -> Result<bool, VerificationError>;
 }
 
 /// Ed25519-Verifier — normative Kurve für externe, herkunfts-signierte Daten.
@@ -34,13 +42,22 @@ pub trait SignatureVerifierAdapter {
 pub struct Ed25519VerifierAdapter;
 
 impl SignatureVerifierAdapter for Ed25519VerifierAdapter {
-    fn verify_signature(&self, message: &[u8], signature: &[u8], pubkey: &[u8]) -> Result<bool, VerificationError> {
+    fn verify_signature(
+        &self,
+        message: &[u8],
+        signature: &[u8],
+        pubkey: &[u8],
+    ) -> Result<bool, VerificationError> {
         if message.is_empty() || signature.is_empty() || pubkey.is_empty() {
             return Err(VerificationError::MalformedData);
         }
-        let pk: [u8; 32] = pubkey.try_into().map_err(|_| VerificationError::PublicKeyMismatch)?;
-        let vk = EdVerifyingKey::from_bytes(&pk).map_err(|_| VerificationError::PublicKeyMismatch)?;
-        let sig = EdSignature::from_slice(signature).map_err(|_| VerificationError::MalformedData)?;
+        let pk: [u8; 32] = pubkey
+            .try_into()
+            .map_err(|_| VerificationError::PublicKeyMismatch)?;
+        let vk =
+            EdVerifyingKey::from_bytes(&pk).map_err(|_| VerificationError::PublicKeyMismatch)?;
+        let sig =
+            EdSignature::from_slice(signature).map_err(|_| VerificationError::MalformedData)?;
         match vk.verify_strict(message, &sig) {
             Ok(()) => Ok(true),
             Err(_) => Ok(false),
@@ -56,13 +73,22 @@ impl SignatureVerifierAdapter for Ed25519VerifierAdapter {
 pub struct Secp256k1VerifierAdapter;
 
 impl SignatureVerifierAdapter for Secp256k1VerifierAdapter {
-    fn verify_signature(&self, message: &[u8], signature: &[u8], pubkey: &[u8]) -> Result<bool, VerificationError> {
+    fn verify_signature(
+        &self,
+        message: &[u8],
+        signature: &[u8],
+        pubkey: &[u8],
+    ) -> Result<bool, VerificationError> {
         if message.is_empty() || signature.is_empty() || pubkey.is_empty() {
             return Err(VerificationError::MalformedData);
         }
-        let sig_bytes: [u8; 64] = signature.try_into().map_err(|_| VerificationError::MalformedData)?;
-        let pubkey = SecpPublicKey::from_slice(pubkey).map_err(|_| VerificationError::PublicKeyMismatch)?;
-        let sig = SecpSignature::from_compact(&sig_bytes).map_err(|_| VerificationError::MalformedData)?;
+        let sig_bytes: [u8; 64] = signature
+            .try_into()
+            .map_err(|_| VerificationError::MalformedData)?;
+        let pubkey =
+            SecpPublicKey::from_slice(pubkey).map_err(|_| VerificationError::PublicKeyMismatch)?;
+        let sig = SecpSignature::from_compact(&sig_bytes)
+            .map_err(|_| VerificationError::MalformedData)?;
         let digest: [u8; 32] = Sha256::digest(message).into();
         let msg = SecpMessage::from_digest(digest);
         let secp = Secp256k1::verification_only();
