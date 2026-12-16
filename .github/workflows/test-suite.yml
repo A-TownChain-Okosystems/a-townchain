@@ -122,3 +122,36 @@ jobs:
             Automated evidence update for workflow run ${{ github.run_id }}.
             Commit: ${{ github.sha }}
             Result: PASS
+
+  rust-format:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Format canonical root workspace on PR branches
+        if: ${{ github.event_name == 'pull_request' }}
+        run: cargo fmt --all
+      - name: Verify canonical root workspace on mainline
+        if: ${{ github.event_name != 'pull_request' }}
+        run: cargo fmt --all -- --check
+      - name: Commit formatting-only changes to PR branch
+        if: ${{ github.event_name == 'pull_request' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo "Canonical root workspace already formatted."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u
+          git commit -m "style: rustfmt canonical A-TownChain workspace"
+          git push origin HEAD:refs/heads/${{ github.event.pull_request.head.ref }}
