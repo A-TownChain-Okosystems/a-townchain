@@ -155,3 +155,41 @@ jobs:
           git add -u
           git commit -m "style: rustfmt canonical A-TownChain workspace"
           git push origin HEAD:refs/heads/${{ github.event.pull_request.head.ref }}
+
+  markdownlint-fix-pr:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+      - name: Checkout organization Markdown policy
+        uses: actions/checkout@v4
+        with:
+          repository: A-TownChain-Okosystems/.github
+          ref: 7f76c5092ceeadb2bd5be4cc4a1161decd53f1a8
+          path: .org-github-policy
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install markdownlint-cli2
+        run: npm install --global markdownlint-cli2@0.19.1
+      - name: Apply policy-safe Markdown fixes
+        run: markdownlint-cli2 --config .org-github-policy/policies/markdownlint/.markdownlint-cli2.jsonc --fix "**/*.md" "!**/.git/**" "!**/.org-github-policy/**"
+      - name: Commit Markdown formatting-only changes to PR branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo "Markdown already satisfies auto-fixable policy rules."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u
+          git commit -m "docs: apply markdownlint formatting fixes"
+          git push origin HEAD:refs/heads/${{ github.event.pull_request.head.ref }}
