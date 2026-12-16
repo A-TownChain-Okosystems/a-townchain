@@ -84,13 +84,13 @@ fn projektweite_aufloesung_ohne_fehler() {
         "Projektfehler: {:?}",
         report.errors
     );
-    assert!(
-        !project.contracts.is_empty(),
-        "Projektindex ohne Vertraege"
-    );
+    assert!(!project.contracts.is_empty(), "Projektindex ohne Vertraege");
     // Jeder Vertrag muss projektweit mindestens einmal indiziert sein.
     for (name, entries) in &project.contracts {
-        assert!(!name.is_empty() && !entries.is_empty(), "leerer Indexeintrag");
+        assert!(
+            !name.is_empty() && !entries.is_empty(),
+            "leerer Indexeintrag"
+        );
     }
 }
 
@@ -118,10 +118,17 @@ fn registrierte_vertraege_haben_deterministische_abi() {
                 path = rest.trim().to_string();
             }
         }
-        assert!(!id.is_empty() && !path.is_empty(), "unvollstaendiger Eintrag: {id}");
+        assert!(
+            !id.is_empty() && !path.is_empty(),
+            "unvollstaendiger Eintrag: {id}"
+        );
         entries.push((id, status, path));
     }
-    assert!(entries.len() >= 16, "zu wenige Registry-Eintraege: {}", entries.len());
+    assert!(
+        entries.len() >= 16,
+        "zu wenige Registry-Eintraege: {}",
+        entries.len()
+    );
 
     for (id, status, rel) in entries {
         let file = root.join(&rel);
@@ -141,7 +148,10 @@ fn registrierte_vertraege_haben_deterministische_abi() {
             continue;
         }
 
-        assert!(!first.is_empty(), "{id}: keine Vertragsdeklaration in {rel}");
+        assert!(
+            !first.is_empty(),
+            "{id}: keine Vertragsdeklaration in {rel}"
+        );
         assert_eq!(first.len(), second.len());
         for (a, b) in first.iter().zip(second.iter()) {
             assert_eq!(a.to_json(), b.to_json(), "{id}: ABI nicht deterministisch");

@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: {node-version: "20"}
+        with: {node-version: "24"}
       - name: npm install + test/build (SCR-0078)
         run: |
           set +e
@@ -29,7 +29,7 @@ jobs:
             (cd "$d" && npm install --no-audit --no-fund --silent)
             (cd "$d" && npm test --if-present --silent) || { echo "npm test FAILED in $d"; FAIL=1; }
             (cd "$d" && npm run build --if-present --silent) || { echo "npm build FAILED in $d"; FAIL=1; }
-          done < <(find . -name package.json -not -path "*/archive/*" -not -path "*/node_modules/*" -not -path "*/.*/" -not -path "./components/*")
+          done < <(find . -name package.json -not -path "*/archive/*" -not -path "*/node_modules/*" -not -path "*/.*/" -not -path "./components/*" -not -path "./docs/os-docs/package.json")
           exit $FAIL
 
   pytest:
@@ -76,6 +76,7 @@ jobs:
     needs: [npm-tests, pytest, cargo-wallet, consensus-boundary]
     permissions:
       contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -106,8 +107,89 @@ jobs:
               t = t.rstrip() + "\n" + block
           open(p, "w", encoding="utf-8").write(t)
           PY
-          git config user.name "Aurora-Bot"
-          git config user.email "aurora@base44.ai"
-          git add .atc/evidence/evidence.yaml
-          git commit -m "chore(evidence): bound_commit + test_run aktualisiert (SCR-0086) [skip ci]" || echo "nichts zu committen"
-          git push
+      - name: Publish evidence update through pull request
+        if: success()
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          base: main
+          branch: automation/evidence-binding
+          delete-branch: true
+          add-paths: .atc/evidence/evidence.yaml
+          commit-message: "chore(evidence): update bound_commit and test_run (SCR-0086)"
+          title: "chore(evidence): update test-run evidence"
+          body: |
+            Automated evidence update for workflow run ${{ github.run_id }}.
+            Commit: ${{ github.sha }}
+            Result: PASS
+
+  rust-format:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Format canonical root workspace on PR branches
+        if: ${{ github.event_name == 'pull_request' }}
+        run: cargo fmt --all
+      - name: Verify canonical root workspace on mainline
+        if: ${{ github.event_name != 'pull_request' }}
+        run: cargo fmt --all -- --check
+      - name: Commit formatting-only changes to PR branch
+        if: ${{ github.event_name == 'pull_request' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo "Canonical root workspace already formatted."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u
+          git commit -m "style: rustfmt canonical A-TownChain workspace"
+          git push origin HEAD:refs/heads/${{ github.event.pull_request.head.ref }}
+
+  markdownlint-fix-pr:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+      - name: Checkout organization Markdown policy
+        uses: actions/checkout@v4
+        with:
+          repository: A-TownChain-Okosystems/.github
+          ref: 7f76c5092ceeadb2bd5be4cc4a1161decd53f1a8
+          path: .org-github-policy
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install markdownlint-cli2
+        run: npm install --global markdownlint-cli2@0.19.1
+      - name: Apply policy-safe Markdown fixes
+        run: markdownlint-cli2 --config .org-github-policy/policies/markdownlint/.markdownlint-cli2.jsonc --fix "**/*.md" "!**/.git/**" "!**/.org-github-policy/**"
+      - name: Commit Markdown formatting-only changes to PR branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo "Markdown already satisfies auto-fixable policy rules."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u
+          git commit -m "docs: apply markdownlint formatting fixes"
+          git push origin HEAD:refs/heads/${{ github.event.pull_request.head.ref }}

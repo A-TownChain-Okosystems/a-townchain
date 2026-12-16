@@ -62,7 +62,12 @@ impl VestingManager {
             return 0;
         }
 
-        if current_slot >= self.schedule.start_slot.saturating_add(self.schedule.duration_slots) {
+        if current_slot
+            >= self
+                .schedule
+                .start_slot
+                .saturating_add(self.schedule.duration_slots)
+        {
             return state.total_allocation;
         }
 
@@ -70,8 +75,7 @@ impl VestingManager {
         let intervals_passed = elapsed / self.schedule.interval_slots;
         let effective_elapsed = intervals_passed * self.schedule.interval_slots;
 
-        (state.total_allocation as u128)
-            .saturating_mul(effective_elapsed as u128)
+        (state.total_allocation as u128).saturating_mul(effective_elapsed as u128)
             / (self.schedule.duration_slots as u128)
     }
 
@@ -175,6 +179,9 @@ mod tests {
             duration_slots: 100,
             interval_slots: 10,
         };
-        assert_eq!(VestingManager::new(schedule).err(), Some(VestingError::InvalidSchedule));
+        assert_eq!(
+            VestingManager::new(schedule).err(),
+            Some(VestingError::InvalidSchedule)
+        );
     }
 }

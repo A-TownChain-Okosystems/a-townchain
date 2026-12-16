@@ -15,8 +15,12 @@ pub enum MempoolError {
     InvalidChainId,
     InvalidSignature,
     SenderNotBound,
-    NonceGap { expected: u64 },
-    NonceTooLow { expected: u64 },
+    NonceGap {
+        expected: u64,
+    },
+    NonceTooLow {
+        expected: u64,
+    },
     DuplicateTransaction,
     Full,
     /// DID ist der Registry unbekannt (strikter Modus).
@@ -123,7 +127,11 @@ impl Mempool {
     }
 
     pub fn remove(&mut self, id: &[u8; 32]) -> bool {
-        if let Some(pos) = self.entries.iter().position(|e| e.tx.id().ok() == Some(*id)) {
+        if let Some(pos) = self
+            .entries
+            .iter()
+            .position(|e| e.tx.id().ok() == Some(*id))
+        {
             self.entries.remove(pos);
             return true;
         }
@@ -134,11 +142,11 @@ impl Mempool {
     pub fn advance_nonce(&mut self, sender_did: &str, next_nonce: u64) {
         let cur = self.expected_nonce.get(sender_did).copied().unwrap_or(0);
         if next_nonce > cur {
-            self.expected_nonce.insert(sender_did.to_string(), next_nonce);
+            self.expected_nonce
+                .insert(sender_did.to_string(), next_nonce);
         }
     }
 }
-
 
 /// Kettenweites Ledger fuer Transaktions-Nonces und Replay-Schutz.
 ///
@@ -173,7 +181,10 @@ impl TxLedger {
 
     /// Ledger mit Identitaets-Policy (strikte DID-Registry).
     pub fn with_policy(policy: IdentityPolicy) -> Self {
-        Self { policy, ..Self::default() }
+        Self {
+            policy,
+            ..Self::default()
+        }
     }
 
     pub fn policy_mut(&mut self) -> &mut IdentityPolicy {
@@ -228,7 +239,10 @@ impl TxLedger {
     pub fn commit_block(&mut self, txs: &[TxEnvelope]) -> Result<Vec<[u8; 32]>, LedgerError> {
         let ids = self.check_block(txs)?;
         for env in txs {
-            let expected = *self.expected_nonce.get(&env.tx.sender_did).unwrap_or(&env.tx.nonce);
+            let expected = *self
+                .expected_nonce
+                .get(&env.tx.sender_did)
+                .unwrap_or(&env.tx.nonce);
             self.expected_nonce
                 .insert(env.tx.sender_did.clone(), expected.saturating_add(1));
         }
@@ -260,7 +274,10 @@ impl IdentityPolicy {
 
     /// Mit Registry: nur registrierte DIDs, Schluessel muss der aktuelle sein.
     pub fn strict(registry: crate::did::DidRegistry) -> Self {
-        Self { registry, require_registered: true }
+        Self {
+            registry,
+            require_registered: true,
+        }
     }
 
     pub fn registry(&self) -> &crate::did::DidRegistry {
@@ -330,7 +347,11 @@ mod tests {
 
     fn envelope(key: &WalletKey, tx: Transaction) -> TxEnvelope {
         let signature = tx.sign(key).unwrap();
-        TxEnvelope { tx, public_key: key.public_key(), signature }
+        TxEnvelope {
+            tx,
+            public_key: key.public_key(),
+            signature,
+        }
     }
 
     #[test]
@@ -349,7 +370,10 @@ mod tests {
         let mut pool = Mempool::new(10);
         let mut tx = tx_for(&key, 0);
         tx.sender_did = "ATC:2222222222222222222222222222222222222222".into();
-        assert_eq!(pool.admit(envelope(&key, tx)), Err(MempoolError::SenderNotBound));
+        assert_eq!(
+            pool.admit(envelope(&key, tx)),
+            Err(MempoolError::SenderNotBound)
+        );
     }
 
     #[test]
@@ -380,7 +404,10 @@ mod tests {
         let mut pool = Mempool::new(10);
         let tx = tx_for(&key, 0);
         assert!(pool.admit(envelope(&key, tx.clone())).is_ok());
-        assert_eq!(pool.admit(envelope(&key, tx)), Err(MempoolError::DuplicateTransaction));
+        assert_eq!(
+            pool.admit(envelope(&key, tx)),
+            Err(MempoolError::DuplicateTransaction)
+        );
     }
 
     #[test]
@@ -393,7 +420,10 @@ mod tests {
         assert_eq!(block.len(), 1);
         assert!(pool.is_empty());
         // Wiedereinreichung derselben Tx nach Block-Assembly
-        assert_eq!(pool.admit(envelope(&key, tx)), Err(MempoolError::DuplicateTransaction));
+        assert_eq!(
+            pool.admit(envelope(&key, tx)),
+            Err(MempoolError::DuplicateTransaction)
+        );
     }
 
     #[test]
@@ -414,7 +444,10 @@ mod tests {
         let key = WalletKey::from_seed([7u8; 32]).unwrap();
         assert!(pool.admit(envelope(&key, tx_for(&key, 0))).is_ok());
         let key2 = WalletKey::from_seed([9u8; 32]).unwrap();
-        assert_eq!(pool.admit(envelope(&key2, tx_for(&key2, 0))), Err(MempoolError::Full));
+        assert_eq!(
+            pool.admit(envelope(&key2, tx_for(&key2, 0))),
+            Err(MempoolError::Full)
+        );
     }
 
     #[test]
@@ -426,7 +459,11 @@ mod tests {
         // Signieren lehnt falsche Chain-IDs bereits ab (fail-closed)
         assert!(tx.sign(&key).is_err());
         // Einreichung wird ebenfalls abgelehnt, noch vor der Signaturpruefung
-        let env = TxEnvelope { tx, public_key: key.public_key(), signature: [0u8; 64] };
+        let env = TxEnvelope {
+            tx,
+            public_key: key.public_key(),
+            signature: [0u8; 64],
+        };
         assert_eq!(pool.admit(env), Err(MempoolError::InvalidChainId));
     }
 }

@@ -105,8 +105,16 @@ impl Sale {
         self.contribute_at_slot(contributor, amount, self.config.start_slot)
     }
 
-    pub fn contribute_at_slot(&mut self, contributor: u64, amount: u128, slot: u64) -> Result<(), SaleError> {
-        if self.state != SaleState::PublicSale && self.state != SaleState::WhitelistOpen && self.state != SaleState::Draft {
+    pub fn contribute_at_slot(
+        &mut self,
+        contributor: u64,
+        amount: u128,
+        slot: u64,
+    ) -> Result<(), SaleError> {
+        if self.state != SaleState::PublicSale
+            && self.state != SaleState::WhitelistOpen
+            && self.state != SaleState::Draft
+        {
             return Err(SaleError::SaleNotActive);
         }
 
@@ -118,7 +126,11 @@ impl Sale {
             return Err(SaleError::BelowMinimum);
         }
 
-        let current_user_total = self.user_contributions.get(&contributor).copied().unwrap_or(0);
+        let current_user_total = self
+            .user_contributions
+            .get(&contributor)
+            .copied()
+            .unwrap_or(0);
         if current_user_total.saturating_add(amount) > self.config.max_contribution_per_user {
             return Err(SaleError::ExceedsMaxContribution);
         }
@@ -164,7 +176,10 @@ impl Sale {
     }
 
     pub fn user_contribution(&self, contributor: u64) -> u128 {
-        self.user_contributions.get(&contributor).copied().unwrap_or(0)
+        self.user_contributions
+            .get(&contributor)
+            .copied()
+            .unwrap_or(0)
     }
 }
 
@@ -225,7 +240,10 @@ mod tests {
         s.transition_to(SaleState::PublicSale).unwrap();
 
         assert_eq!(s.contribute_at_slot(1, 40, 20), Ok(()));
-        assert_eq!(s.contribute_at_slot(1, 20, 21), Err(SaleError::ExceedsMaxContribution));
+        assert_eq!(
+            s.contribute_at_slot(1, 20, 21),
+            Err(SaleError::ExceedsMaxContribution)
+        );
         assert_eq!(s.user_contribution(1), 40);
     }
 
@@ -243,7 +261,10 @@ mod tests {
         s.transition_to(SaleState::Configured).unwrap();
         s.transition_to(SaleState::PublicSale).unwrap();
 
-        assert_eq!(s.contribute_at_slot(1, 100, 50), Err(SaleError::SlotOutOfRange));
+        assert_eq!(
+            s.contribute_at_slot(1, 100, 50),
+            Err(SaleError::SlotOutOfRange)
+        );
         assert_eq!(s.contribute_at_slot(1, 100, 150), Ok(()));
 
         s.transition_to(SaleState::Ended).unwrap();

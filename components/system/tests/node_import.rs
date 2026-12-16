@@ -187,7 +187,11 @@ fn devnet_knoten_nimmt_nur_geprueft_an() {
     // ATCB: abgelehnt, kein Zustand.
     let best = node.chain().best().clone();
     let err = node
-        .import_block(Block::build_for_test(best.height + 1, best.hash, "atcb:41544342"))
+        .import_block(Block::build_for_test(
+            best.height + 1,
+            best.hash,
+            "atcb:41544342",
+        ))
         .expect_err("ATCB");
     assert_eq!(err.code(), "I-005");
     assert_eq!(node.chain().height(), 1);

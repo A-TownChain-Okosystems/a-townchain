@@ -362,7 +362,11 @@ mod tests {
             .expect("abs fehlt");
         assert!(f.native);
         assert_eq!(f.signature.as_deref(), Some("( x :"));
-        assert!(abi.to_json().contains("\"native\":true"), "{}", abi.to_json());
+        assert!(
+            abi.to_json().contains("\"native\":true"),
+            "{}",
+            abi.to_json()
+        );
     }
 
     #[test]

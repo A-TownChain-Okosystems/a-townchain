@@ -128,7 +128,10 @@ impl<'a, B: ProofBackend> VerificationEngine<'a, B> {
             return Err(VerificationError::UnsupportedProofSystemVersion);
         }
 
-        match self.backend.verify(circuit, request.public_inputs, request.proof) {
+        match self
+            .backend
+            .verify(circuit, request.public_inputs, request.proof)
+        {
             Ok(()) => Ok(()),
             Err(BackendError::InvalidProof) => Err(VerificationError::InvalidProof),
             Err(BackendError::UnsupportedVersion) => {
@@ -191,51 +194,101 @@ mod tests {
 
     #[test]
     fn accepts_only_backend_approved_proof() {
-        let backend = TestBackend { accepts: true, system_id: "test-only", version: 1 };
+        let backend = TestBackend {
+            accepts: true,
+            system_id: "test-only",
+            version: 1,
+        };
         let engine = VerificationEngine::new(&[CIRCUIT], &backend);
         assert_eq!(engine.verify(request(b"proof")), Ok(()));
     }
 
     #[test]
     fn rejects_invalid_proof() {
-        let backend = TestBackend { accepts: false, system_id: "test-only", version: 1 };
+        let backend = TestBackend {
+            accepts: false,
+            system_id: "test-only",
+            version: 1,
+        };
         let engine = VerificationEngine::new(&[CIRCUIT], &backend);
-        assert_eq!(engine.verify(request(b"proof")), Err(VerificationError::InvalidProof));
+        assert_eq!(
+            engine.verify(request(b"proof")),
+            Err(VerificationError::InvalidProof)
+        );
     }
 
     #[test]
     fn rejects_unregistered_circuit() {
-        let backend = TestBackend { accepts: true, system_id: "test-only", version: 1 };
+        let backend = TestBackend {
+            accepts: true,
+            system_id: "test-only",
+            version: 1,
+        };
         let engine = VerificationEngine::new(&[CIRCUIT], &backend);
-        let req = VerificationRequest { circuit_id: "unknown", public_inputs: b"x", proof: b"p" };
-        assert_eq!(engine.verify(req), Err(VerificationError::CircuitNotRegistered));
+        let req = VerificationRequest {
+            circuit_id: "unknown",
+            public_inputs: b"x",
+            proof: b"p",
+        };
+        assert_eq!(
+            engine.verify(req),
+            Err(VerificationError::CircuitNotRegistered)
+        );
     }
 
     #[test]
     fn rejects_empty_proof_before_backend_call() {
-        let backend = TestBackend { accepts: true, system_id: "test-only", version: 1 };
+        let backend = TestBackend {
+            accepts: true,
+            system_id: "test-only",
+            version: 1,
+        };
         let engine = VerificationEngine::new(&[CIRCUIT], &backend);
-        assert_eq!(engine.verify(request(b"")), Err(VerificationError::EmptyProof));
+        assert_eq!(
+            engine.verify(request(b"")),
+            Err(VerificationError::EmptyProof)
+        );
     }
 
     #[test]
     fn rejects_oversized_proof() {
-        let backend = TestBackend { accepts: true, system_id: "test-only", version: 1 };
+        let backend = TestBackend {
+            accepts: true,
+            system_id: "test-only",
+            version: 1,
+        };
         let engine = VerificationEngine::new(&[CIRCUIT], &backend);
-        assert_eq!(engine.verify(request(b"0123456789abcdefg")), Err(VerificationError::ProofTooLarge));
+        assert_eq!(
+            engine.verify(request(b"0123456789abcdefg")),
+            Err(VerificationError::ProofTooLarge)
+        );
     }
 
     #[test]
     fn rejects_backend_version_mismatch() {
-        let backend = TestBackend { accepts: true, system_id: "test-only", version: 2 };
+        let backend = TestBackend {
+            accepts: true,
+            system_id: "test-only",
+            version: 2,
+        };
         let engine = VerificationEngine::new(&[CIRCUIT], &backend);
-        assert_eq!(engine.verify(request(b"proof")), Err(VerificationError::UnsupportedProofSystemVersion));
+        assert_eq!(
+            engine.verify(request(b"proof")),
+            Err(VerificationError::UnsupportedProofSystemVersion)
+        );
     }
 
     #[test]
     fn rejects_duplicate_circuit_registration() {
-        let backend = TestBackend { accepts: true, system_id: "test-only", version: 1 };
+        let backend = TestBackend {
+            accepts: true,
+            system_id: "test-only",
+            version: 1,
+        };
         let engine = VerificationEngine::new(&[CIRCUIT, CIRCUIT], &backend);
-        assert_eq!(engine.verify(request(b"proof")), Err(VerificationError::DuplicateCircuitRegistration));
+        assert_eq!(
+            engine.verify(request(b"proof")),
+            Err(VerificationError::DuplicateCircuitRegistration)
+        );
     }
 }

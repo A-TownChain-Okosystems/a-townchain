@@ -15,12 +15,16 @@ pub struct RpcClient {
 
 impl RpcClient {
     pub fn new(addr: impl Into<String>) -> Self {
-        RpcClient { addr: addr.into(), next_id: 1 }
+        RpcClient {
+            addr: addr.into(),
+            next_id: 1,
+        }
     }
 
     fn call(&mut self, method: &str) -> Result<String, String> {
         let id = self.next_id;
-        self.next_id = self.next_id
+        self.next_id = self
+            .next_id
             .checked_add(1)
             .ok_or_else(|| "RPC request id overflow".to_string())?;
         // Nur die Methoden, die dieser Client selbst anbietet. Der Methodenname
@@ -32,8 +36,8 @@ impl RpcClient {
             "{{\"jsonrpc\":\"2.0\",\"method\":\"{}\",\"id\":{}}}\n",
             method, id
         );
-        let mut stream = TcpStream::connect(&self.addr)
-            .map_err(|e| format!("connect {}: {}", self.addr, e))?;
+        let mut stream =
+            TcpStream::connect(&self.addr).map_err(|e| format!("connect {}: {}", self.addr, e))?;
         stream
             .set_read_timeout(Some(Duration::from_secs(5)))
             .map_err(|e| format!("timeout: {}", e))?;
@@ -100,7 +104,11 @@ fn extract_id(resp: &str) -> String {
     let i = resp.find(marker).map(|i| i + marker.len()).unwrap_or(0);
     let rest = &resp[i..];
     let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
-    if digits.is_empty() { "0".to_string() } else { digits }
+    if digits.is_empty() {
+        "0".to_string()
+    } else {
+        digits
+    }
 }
 
 #[cfg(test)]
@@ -171,16 +179,10 @@ mod tests {
             extract_result("{\"id\":7,\"result\":\"42\"}").unwrap(),
             "42"
         );
-        assert_eq!(
-            extract_result("{\"id\":7,\"result\":42}").unwrap(),
-            "42"
-        );
+        assert_eq!(extract_result("{\"id\":7,\"result\":42}").unwrap(), "42");
         assert!(extract_result("{\"id\":7,\"result\":null}").is_none());
         assert!(extract_result("{\"id\":7,\"error\":{\"code\":-32601}}").is_none());
-        assert_eq!(
-            extract_id("{\"id\":42,\"result\":\"x\"}"),
-            "42"
-        );
+        assert_eq!(extract_id("{\"id\":42,\"result\":\"x\"}"), "42");
     }
 
     #[test]
