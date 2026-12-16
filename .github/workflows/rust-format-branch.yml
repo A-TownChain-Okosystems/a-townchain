@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - ci/fix-node-runtime-and-evidence-pr-2026-12-16
+  pull_request:
+    branches: [main]
+    paths:
+      - "**/*.rs"
+      - ".github/workflows/rust-format-branch.yml"
 
 permissions:
   contents: write
@@ -14,6 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -34,4 +40,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -u
           git commit -m "style: rustfmt canonical A-TownChain workspace"
-          git push origin HEAD:refs/heads/ci/fix-node-runtime-and-evidence-pr-2026-12-16
+          git push origin HEAD:refs/heads/${{ github.event.pull_request.head.ref || github.ref_name }}
