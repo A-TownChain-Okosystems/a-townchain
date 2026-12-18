@@ -23,6 +23,7 @@ The canonical source is components/wallet/src/.
 - balance.rs — checked balance accounting;
 - history.rs — transaction-history invariants;
 - gui.rs — wallet UI state/rendering;
+- rpc.rs — Node-RPC-Client: signierte Transaktionen per `submit_tx` einreichen;
 - main.rs — native wallet entry point.
 
 The former Python wallet trees were removed because they duplicated wallet functionality and introduced incompatible semantics such as floating-point economic amounts, wall-clock transaction nonces, JSON transaction hashing, and a non-canonical ECDSA implementation.
@@ -45,6 +46,16 @@ Use the Rust toolchain from the repository governance/toolchain configuration:
     cargo test
     cargo fmt --check
     cargo clippy --all-targets --all-features -- -D warnings
+
+## Node submission (devnet)
+
+    atc-wallet address
+    atc-wallet submit <node_addr> <recipient_did> <amount> [nonce]
+
+`submit` baut eine kanonische Transfer-Transaktion, signiert sie (secp256k1,
+Low-S) und reicht sie beim Node ein; die Ausgabe enthaelt die Tx-ID. Der
+Devnet-Client spricht JSON-RPC 2.0 (`submit_tx`) ohne TLS und nutzt den
+deterministischen Demo-Schluessel — nicht fuer echte Mittel.
 
 ## Architecture
 The wallet is a standalone component. Integration modules may depend on it, but they do not define a second wallet implementation.

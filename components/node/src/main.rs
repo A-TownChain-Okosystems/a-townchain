@@ -10,7 +10,7 @@
 use atc_node::bootstrap::{devnet_boot, Genesis};
 use atc_node::chain::hash_hex;
 use atc_node::consensus::ConsensusEngine;
-use atc_node::mempool::TxLedger;
+use atc_node::mempool::{Mempool, TxEnvelope, TxLedger};
 use atc_node::rpc::{serve, ConsensusStatus, DevnetRpc};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -64,10 +64,14 @@ fn main() -> std::io::Result<()> {
             eprintln!("Gossip-Dienst beendet: {}", e);
         }
     });
+    // Mempool (SEC-P0-001/008): Aufnahmepunkt fuer Wallet-Transaktionen,
+    // geteilt zwischen RPC und Konsens-Loop.
+    let mempool = Arc::new(Mutex::new(Mempool::new(1024)));
     // Konsens-Loop (SCR-0117): finalisiert Runden im Takt.
     let status = Arc::new(Mutex::new(ConsensusStatus::default()));
     let konsens_kette = Arc::clone(&kette);
     let konsens_status = Arc::clone(&status);
+    let konsens_mempool = Arc::clone(&mempool);
     std::thread::spawn(move || {
         let mut engine = ConsensusEngine::devnet(3);
         let mut ledger = TxLedger::new();
@@ -91,6 +95,14 @@ fn main() -> std::io::Result<()> {
         }
         loop {
             std::thread::sleep(Duration::from_secs(2));
+            // Anstehende Transaktionen aus dem Mempool in die Runde heben.
+            let pending: Vec<TxEnvelope> = match konsens_mempool.lock() {
+                Ok(pool) => pool.iter().cloned().collect(),
+                Err(_) => {
+                    eprintln!("Konsens: Mempool-Lock vergiftet, Loop endet");
+                    return;
+                }
+            };
             let ergebnis = {
                 let mut kette_locked = match konsens_kette.lock() {
                     Ok(k) => k,
@@ -99,15 +111,25 @@ fn main() -> std::io::Result<()> {
                         return;
                     }
                 };
-                engine.run_round(&mut kette_locked, &[], &mut ledger)
+                engine.run_round(&mut kette_locked, &pending, &mut ledger)
             };
             match ergebnis {
                 Ok(out) if out.finalized => {
+                    // Finalisierte Transaktionen verlassen den Mempool; die
+                    // Replay-Sperre (seen_ids) bleibt bestehen.
+                    if let Ok(mut pool) = konsens_mempool.lock() {
+                        for env in &pending {
+                            if let Ok(id) = env.tx.id() {
+                                pool.remove(&id);
+                            }
+                        }
+                    }
                     eprintln!(
-                        "Konsens: Hoehe {} finalisiert | Proposer {} | Stimmen {:?} | Hash {}",
+                        "Konsens: Hoehe {} finalisiert | Proposer {} | Stimmen {:?} | Txs {} | Hash {}",
                         out.height,
                         out.proposer_id,
                         out.voter_ids,
+                        pending.len(),
                         hash_hex(&out.block_hash)
                     );
                     if let Ok(mut st) = konsens_status.lock() {
@@ -128,6 +150,8 @@ fn main() -> std::io::Result<()> {
 
     serve(
         &addr,
-        DevnetRpc::from_state(&genesis, &peers).with_consensus(status),
+        DevnetRpc::from_state(&genesis, &peers)
+            .with_consensus(status)
+            .with_mempool(mempool),
     )
 }
