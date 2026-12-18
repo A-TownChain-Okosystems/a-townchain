@@ -33,5 +33,6 @@ Das Repository atc-wallet befindet sich im Status `development`.
 - [ ] Documentation
 
 ## Letzte Änderungen
+- 2026-12-18: Node-RPC-Client (src/rpc.rs) plus CLI `submit`/`address` — die Wallet signiert eine kanonische Transfer-Tx und reicht sie beim Node ein (JSON-RPC `submit_tx`, Betrag als Dezimalstring). Ehrlich: kein TLS, kein Keystore, kein BIP44, Devnet-Demo-Schluessel.
 - 2026-09-08: Rollout README-001/MD-001 Compliance
 - 2026-08-05: Repo initialisiert durch Aurora Sync Agent
