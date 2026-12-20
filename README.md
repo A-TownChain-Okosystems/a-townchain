@@ -1,6 +1,6 @@
 # ATC A-TownChain
 
-> **ATC COMPLIANCE: R4 · Standard ATC-STD-201 v1.0.1 · GATE: AUDITED (09.09.2026, Score 94/100) · README: ATC-STD-README-001 CONFORM**
+> **Current readiness: DEVELOPMENT / NO-GO.** The 2026-09-09 audit score is historical only and is not a current security or conformance attestation. Current evidence SSOT reports `security: not_audited` and `conformance: not_verified`.
 
 > A-TownChain is the canonical chain/orchestration integration layer of the A-TownChain ecosystem. Imported component implementations retain their standalone repositories as Source of Truth; **this repository is not production-ready and has no approved Mainnet date.**
 
@@ -48,6 +48,10 @@ A-TownChain stellt die kanonische Referenz-Orchestrierung der Blockchain bereit.
 - **Mainnet:** **NO-GO** bis alle verbindlichen Evidence-Gates erfüllt und auditiert sind.
 
 Die maschinenlesbare Wahrheit liegt in `.atc/evidence/evidence.yaml`. Claims in dieser README ersetzen keine Evidence.
+
+## Historical Audit Record
+
+The audit score of **94/100 from 2026-09-09** is retained only as historical context. It does not represent current security, conformance, or release readiness. The current machine-readable evidence remains authoritative and explicitly records `security: not_audited`, `conformance: not_verified`, and `release: development`.
 
 ## Architecture
 
