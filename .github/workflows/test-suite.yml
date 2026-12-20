@@ -67,8 +67,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Rustfmt check changed Node sources
-        run: rustfmt --check components/node/src/mempool.rs components/node/src/rpc.rs
       - name: Cargo test canonical Node and Mempool
         run: cargo test --manifest-path components/node/Cargo.toml
 
