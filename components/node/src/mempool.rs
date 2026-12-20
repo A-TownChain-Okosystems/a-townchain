@@ -17,6 +17,8 @@ pub enum MempoolError {
     SenderNotBound,
     NonceGap { expected: u64 },
     NonceTooLow { expected: u64 },
+    /// Kein darstellbarer Folgewert fuer den Nonce-Zaehler.
+    NonceOverflow,
     DuplicateTransaction,
     Full,
     /// DID ist der Registry unbekannt (strikter Modus).
@@ -109,8 +111,9 @@ impl Mempool {
         if env.tx.nonce > expected {
             return Err(MempoolError::NonceGap { expected });
         }
+        let next_nonce = expected.checked_add(1).ok_or(MempoolError::NonceOverflow)?;
         self.expected_nonce
-            .insert(env.tx.sender_did.clone(), expected.saturating_add(1));
+            .insert(env.tx.sender_did.clone(), next_nonce);
         self.seen_ids.insert(id);
         self.entries.push(env);
         Ok(id)
@@ -162,6 +165,8 @@ pub enum LedgerError {
     DuplicateTransaction,
     NonceGap { expected: u64 },
     NonceTooLow { expected: u64 },
+    /// Kein darstellbarer Folgewert fuer den Nonce-Zaehler.
+    NonceOverflow,
     UnknownDid,
     KeyMismatch,
 }
@@ -217,7 +222,8 @@ impl TxLedger {
             if env.tx.nonce > expected {
                 return Err(LedgerError::NonceGap { expected });
             }
-            nonces.insert(env.tx.sender_did.clone(), expected.saturating_add(1));
+            let next_nonce = expected.checked_add(1).ok_or(LedgerError::NonceOverflow)?;
+            nonces.insert(env.tx.sender_did.clone(), next_nonce);
             ids.insert(id);
             out.push(id);
         }
@@ -229,8 +235,9 @@ impl TxLedger {
         let ids = self.check_block(txs)?;
         for env in txs {
             let expected = *self.expected_nonce.get(&env.tx.sender_did).unwrap_or(&env.tx.nonce);
+            let next_nonce = expected.checked_add(1).ok_or(LedgerError::NonceOverflow)?;
             self.expected_nonce
-                .insert(env.tx.sender_did.clone(), expected.saturating_add(1));
+                .insert(env.tx.sender_did.clone(), next_nonce);
         }
         for id in &ids {
             self.seen_ids.insert(*id);
@@ -406,6 +413,60 @@ mod tests {
             Err(MempoolError::NonceTooLow { expected: 5 })
         );
         assert!(pool.admit(envelope(&key, tx_for(&key, 5))).is_ok());
+    }
+
+    #[test]
+    fn mempool_nonce_overflow_is_rejected_without_state_change() {
+        let key = WalletKey::from_seed([7u8; 32]).unwrap();
+        let mut pool = Mempool::new(10);
+        pool.advance_nonce(&key.address(), u64::MAX);
+        let tx = tx_for(&key, u64::MAX);
+        let id = tx.id().unwrap();
+
+        assert_eq!(
+            pool.admit(envelope(&key, tx)),
+            Err(MempoolError::NonceOverflow)
+        );
+        assert_eq!(pool.expected_nonce(&key.address()), Some(u64::MAX));
+        assert!(pool.is_empty());
+        assert!(!pool.contains(&id));
+    }
+
+    #[test]
+    fn ledger_nonce_overflow_is_rejected_without_state_change() {
+        let key = WalletKey::from_seed([7u8; 32]).unwrap();
+        let mut ledger = TxLedger::new();
+        ledger.advance_nonce(&key.address(), u64::MAX);
+        let env = envelope(&key, tx_for(&key, u64::MAX));
+        let id = env.tx.id().unwrap();
+
+        assert_eq!(
+            ledger.check_block(std::slice::from_ref(&env)),
+            Err(LedgerError::NonceOverflow)
+        );
+        assert_eq!(
+            ledger.commit_block(std::slice::from_ref(&env)),
+            Err(LedgerError::NonceOverflow)
+        );
+        assert_eq!(ledger.expected_nonce(&key.address()), Some(u64::MAX));
+        assert!(!ledger.contains(&id));
+    }
+
+    #[test]
+    fn ledger_overflow_rejects_entire_block_without_partial_commit() {
+        let key = WalletKey::from_seed([7u8; 32]).unwrap();
+        let mut ledger = TxLedger::new();
+        let first = envelope(&key, tx_for(&key, u64::MAX - 1));
+        let second = envelope(&key, tx_for(&key, u64::MAX));
+        let first_id = first.tx.id().unwrap();
+        let second_id = second.tx.id().unwrap();
+        let block = [first, second];
+
+        assert_eq!(ledger.check_block(&block), Err(LedgerError::NonceOverflow));
+        assert_eq!(ledger.commit_block(&block), Err(LedgerError::NonceOverflow));
+        assert_eq!(ledger.expected_nonce(&key.address()), None);
+        assert!(!ledger.contains(&first_id));
+        assert!(!ledger.contains(&second_id));
     }
 
     #[test]

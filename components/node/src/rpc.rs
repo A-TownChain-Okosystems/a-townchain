@@ -285,6 +285,7 @@ fn mempool_reason(err: &MempoolError) -> &'static str {
         MempoolError::SenderNotBound => "sender did not bound to public key",
         MempoolError::NonceGap { .. } => "nonce gap",
         MempoolError::NonceTooLow { .. } => "nonce too low",
+        MempoolError::NonceOverflow => "nonce overflow",
         MempoolError::DuplicateTransaction => "duplicate transaction",
         MempoolError::Full => "mempool full",
         MempoolError::UnknownDid => "unknown did",

@@ -62,9 +62,17 @@ jobs:
       - name: cargo test wallet
         run: cargo test --manifest-path components/wallet/Cargo.toml
 
+  cargo-node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cargo test canonical Node and Mempool
+        run: cargo test --manifest-path components/node/Cargo.toml
+
   consensus-boundary:
     runs-on: ubuntu-latest
-    needs: [npm-tests, pytest, cargo-wallet]
+    needs: [npm-tests, pytest, cargo-wallet, cargo-node]
     steps:
       - uses: actions/checkout@v4
       - name: Consensus-Boundary-Check (F-105, Report-Modus, SCR-0081)
@@ -73,7 +81,7 @@ jobs:
   evidence-binding:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    needs: [npm-tests, pytest, cargo-wallet, consensus-boundary]
+    needs: [npm-tests, pytest, cargo-wallet, cargo-node, consensus-boundary]
     permissions:
       contents: write
     steps:
