@@ -462,14 +462,8 @@ mod tests {
         let second_id = second.tx.id().unwrap();
         let block = [first, second];
 
-        assert_eq!(
-            ledger.check_block(&block),
-            Err(LedgerError::NonceOverflow)
-        );
-        assert_eq!(
-            ledger.commit_block(&block),
-            Err(LedgerError::NonceOverflow)
-        );
+        assert_eq!(ledger.check_block(&block), Err(LedgerError::NonceOverflow));
+        assert_eq!(ledger.commit_block(&block), Err(LedgerError::NonceOverflow));
         assert_eq!(ledger.expected_nonce(&key.address()), None);
         assert!(!ledger.contains(&first_id));
         assert!(!ledger.contains(&second_id));
