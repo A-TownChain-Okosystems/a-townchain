@@ -7,6 +7,8 @@ on:
       - "components/node/**"
       - "components/mining/**"
       - ".github/workflows/ssot-source-validation.yml"
+      - "Cargo.toml"
+      - "Cargo.lock"
   push:
     branches: [main]
     paths:
@@ -14,6 +16,8 @@ on:
       - "components/node/**"
       - "components/mining/**"
       - ".github/workflows/ssot-source-validation.yml"
+      - "Cargo.toml"
+      - "Cargo.lock"
   workflow_dispatch:
 
 permissions:
