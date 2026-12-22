@@ -820,7 +820,7 @@ mod tests {
         // Mehr als MAX_PROGRAM_OPS dekodierte Operationen: E-012, Offset 10.
         let zu_viele = crate::vm::MAX_PROGRAM_OPS + 1;
         let mut rumpf = kopf(GENERATION_V1, zu_viele as u32);
-        rumpf.extend(std::iter::repeat(0x10u8).take(zu_viele)); // Halt je Instruktion
+        rumpf.extend(std::iter::repeat_n(0x10u8, zu_viele)); // Halt je Instruktion
         let err = fehler(&mit_hash(rumpf));
         assert_eq!((err.code(), err.offset()), ("E-012", HEAD_LEN));
         assert_eq!(

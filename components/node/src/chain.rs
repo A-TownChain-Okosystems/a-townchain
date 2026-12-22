@@ -253,17 +253,24 @@ impl Chain {
     ) -> Result<(), ImportError> {
         let recomputed = block.recompute_hash();
         if recomputed != block.hash {
-            return Err(ImportError::BlockHash { expected: recomputed, found: block.hash });
+            return Err(ImportError::BlockHash {
+                expected: recomputed,
+                found: block.hash,
+            });
         }
         let (best_height, best_hash) = {
             let b = self.best();
             (b.height, b.hash)
         };
         if block.height != best_height + 1 {
-            return Err(ImportError::Linkage("Hoehe springt gegenueber dem Best-Block"));
+            return Err(ImportError::Linkage(
+                "Hoehe springt gegenueber dem Best-Block",
+            ));
         }
         if block.prev_hash != best_hash {
-            return Err(ImportError::Linkage("Vorgaenger-Hash passt nicht zum Best-Block"));
+            return Err(ImportError::Linkage(
+                "Vorgaenger-Hash passt nicht zum Best-Block",
+            ));
         }
         if !self.has_capacity() {
             return Err(ImportError::Capacity);
@@ -375,6 +382,11 @@ fn encode_tx_ids(ids: &[[u8; 32]]) -> String {
     out
 }
 
+/// Hexdarstellung eines 32-Byte-Werts (nur fuer Meldungen, nie fuer Vergleiche).
+pub(crate) fn hex_32(v: &[u8; 32]) -> String {
+    v.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -465,9 +477,4 @@ mod tests {
         assert!(c.produce("eins zu viel").is_err(), "Cap muss greifen");
         assert_eq!(c.height(), 63, "Fehlgeschlagene Produktion aendert nichts");
     }
-}
-
-/// Hexdarstellung eines 32-Byte-Werts (nur fuer Meldungen, nie fuer Vergleiche).
-pub(crate) fn hex_32(v: &[u8; 32]) -> String {
-    v.iter().map(|b| format!("{b:02x}")).collect()
 }

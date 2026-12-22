@@ -154,7 +154,12 @@ impl DidRegistry {
 
     /// Kanonische Rotationsnachricht: Domain | DID (laengenpraefigiert) |
     /// neuer Pubkey (33 Byte) | Zielversion | Epoche.
-    pub fn rotation_message(did: &str, new_pubkey: &[u8; 33], new_version: u64, epoch: u64) -> Vec<u8> {
+    pub fn rotation_message(
+        did: &str,
+        new_pubkey: &[u8; 33],
+        new_version: u64,
+        epoch: u64,
+    ) -> Vec<u8> {
         let mut b = Vec::with_capacity(ROTATE_DOMAIN.len() + 4 + did.len() + 33 + 16);
         b.extend_from_slice(ROTATE_DOMAIN);
         b.extend_from_slice(&(did.len() as u32).to_be_bytes());
@@ -216,7 +221,11 @@ impl DidRegistry {
             if address_from_pubkey(&first.pubkey) != *did {
                 return Err(DidError::InconsistentDocument);
             }
-            let active = doc.keys.iter().filter(|k| k.retired_at_epoch.is_none()).count();
+            let active = doc
+                .keys
+                .iter()
+                .filter(|k| k.retired_at_epoch.is_none())
+                .count();
             if active != 1 {
                 return Err(DidError::InconsistentDocument);
             }
@@ -266,7 +275,8 @@ impl DidRegistry {
     pub fn from_json(text: &str) -> Result<Self, String> {
         let reg: DidRegistry =
             serde_json::from_str(text).map_err(|e| format!("Parse-Fehler: {e}"))?;
-        reg.validate().map_err(|e| format!("Registry inkonsistent: {e:?}"))?;
+        reg.validate()
+            .map_err(|e| format!("Registry inkonsistent: {e:?}"))?;
         Ok(reg)
     }
 
@@ -311,8 +321,12 @@ pub(crate) fn parse_hex33(text: &str) -> Result<[u8; 33], String> {
     }
     let mut out = [0u8; 33];
     for (i, chunk) in t.as_bytes().chunks(2).enumerate() {
-        let hi = (chunk[0] as char).to_digit(16).ok_or_else(|| "kein Hex".to_string())?;
-        let lo = (chunk[1] as char).to_digit(16).ok_or_else(|| "kein Hex".to_string())?;
+        let hi = (chunk[0] as char)
+            .to_digit(16)
+            .ok_or_else(|| "kein Hex".to_string())?;
+        let lo = (chunk[1] as char)
+            .to_digit(16)
+            .ok_or_else(|| "kein Hex".to_string())?;
         out[i] = ((hi << 4) | lo) as u8;
     }
     Ok(out)
@@ -359,7 +373,10 @@ mod tests {
         reg.rotate(&did, pk2, &proof, 2).unwrap();
 
         assert_eq!(reg.current_key(&did).unwrap(), pk2);
-        assert!(reg.is_known_key(&did, &pk1), "alter Schluessel bleibt historisch bekannt");
+        assert!(
+            reg.is_known_key(&did, &pk1),
+            "alter Schluessel bleibt historisch bekannt"
+        );
         let doc = reg.resolve(&did).unwrap();
         assert_eq!(doc.version, 2);
         assert_eq!(doc.key_at(0), Some(pk1));
@@ -374,7 +391,10 @@ mod tests {
 
         let msg = DidRegistry::rotation_message(&did, &pk2, 2, reg.epoch());
         let proof = sign(&sk_fremd, &msg);
-        assert_eq!(reg.rotate(&did, pk2, &proof, 2), Err(DidError::BadRotationProof));
+        assert_eq!(
+            reg.rotate(&did, pk2, &proof, 2),
+            Err(DidError::BadRotationProof)
+        );
         assert_eq!(reg.current_key(&did).unwrap(), pk1);
     }
 
@@ -389,9 +409,15 @@ mod tests {
         // Beweis fuer pk2, eingereicht mit pk3 -> abgelehnt
         let msg = DidRegistry::rotation_message(&did, &pk2, 2, reg.epoch());
         let proof = sign(&sk1, &msg);
-        assert_eq!(reg.rotate(&did, pk3, &proof, 2), Err(DidError::BadRotationProof));
+        assert_eq!(
+            reg.rotate(&did, pk3, &proof, 2),
+            Err(DidError::BadRotationProof)
+        );
         // Falsche Zielversion -> abgelehnt
-        assert_eq!(reg.rotate(&did, pk2, &proof, 9), Err(DidError::BadRotationProof));
+        assert_eq!(
+            reg.rotate(&did, pk2, &proof, 9),
+            Err(DidError::BadRotationProof)
+        );
         // Korrekt -> akzeptiert
         assert!(reg.rotate(&did, pk2, &proof, 2).is_ok());
     }

@@ -59,8 +59,7 @@ impl Vote {
         signing_key: &SecretKey,
     ) -> Self {
         let digest = vote_digest(height, validator_id, &block_hash);
-        let signature =
-            Secp256k1::new().sign_ecdsa(SecpMessage::from_digest(digest), signing_key);
+        let signature = Secp256k1::new().sign_ecdsa(SecpMessage::from_digest(digest), signing_key);
         Vote {
             height,
             validator_id,
@@ -387,7 +386,7 @@ impl ConsensusEngine {
 fn devnet_key(id: u64) -> SecretKey {
     let mut digest: [u8; 32] = Sha256::digest(format!("atc-devnet-validator-{}", id)).into();
     loop {
-        if let Ok(key) = SecretKey::from_slice(&digest) {
+        if let Ok(key) = SecretKey::from_byte_array(digest) {
             return key;
         }
         digest = Sha256::digest(digest).into();
@@ -406,7 +405,7 @@ fn hex_encode(bytes: &[u8]) -> String {
 
 fn hex_decode(s: &str) -> Option<Vec<u8>> {
     let s = s.as_bytes();
-    if s.len() % 2 != 0 {
+    if !s.len().is_multiple_of(2) {
         return None;
     }
     let mut out = Vec::with_capacity(s.len() / 2);

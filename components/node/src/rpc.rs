@@ -12,8 +12,8 @@ use crate::peers::PeerTable;
 use atc_wallet::tx::{Transaction, TxType};
 use serde::Deserialize;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::sync::{Arc, Mutex};
 use std::net::{TcpListener, TcpStream};
+use std::sync::{Arc, Mutex};
 
 const MAX_RPC_REQUEST_BYTES: usize = 8 * 1024;
 
@@ -71,10 +71,7 @@ impl DevnetRpc {
     }
 
     fn consensus_snapshot(&self) -> ConsensusStatus {
-        self.consensus
-            .lock()
-            .map(|s| s.clone())
-            .unwrap_or_default()
+        self.consensus.lock().map(|s| s.clone()).unwrap_or_default()
     }
 
     /// Registry anbinden (Persistenz + Aufloesung ueber RPC).
@@ -110,7 +107,11 @@ impl DevnetRpc {
             "HEIGHT" => self.consensus_snapshot().height.to_string(),
             "BEST_HASH" => {
                 let h = self.consensus_snapshot().last_hash;
-                if h.is_empty() { "-".to_string() } else { h }
+                if h.is_empty() {
+                    "-".to_string()
+                } else {
+                    h
+                }
             }
             "CONSENSUS" => {
                 let c = self.consensus_snapshot();
@@ -152,9 +153,11 @@ pub fn serve(addr: &str, state: DevnetRpc) -> std::io::Result<()> {
 }
 
 fn handle(stream: TcpStream, state: &DevnetRpc) -> std::io::Result<()> {
-    let mut reader = BufReader::new(stream.try_clone()?);
+    let reader = BufReader::new(stream.try_clone()?);
     let mut line = String::new();
-    let bytes_read = reader.take((MAX_RPC_REQUEST_BYTES + 1) as u64).read_line(&mut line)?;
+    let bytes_read = reader
+        .take((MAX_RPC_REQUEST_BYTES + 1) as u64)
+        .read_line(&mut line)?;
     if bytes_read == 0 {
         return Ok(());
     }
@@ -164,11 +167,17 @@ fn handle(stream: TcpStream, state: &DevnetRpc) -> std::io::Result<()> {
             "RPC request too large or missing newline",
         ));
     }
-    let resp = if line.trim().starts_with('{') { state.answer_json(&line) } else { state.answer(&line) };
+    let resp = if line.trim().starts_with('{') {
+        state.answer_json(&line)
+    } else {
+        state.answer(&line)
+    };
     let mut w = stream;
     w.write_all(resp.as_bytes())?;
-    w.write_all(b"
-")?;
+    w.write_all(
+        b"
+",
+    )?;
     Ok(())
 }
 
@@ -209,8 +218,10 @@ impl DevnetRpc {
             "submit_tx" => return self.submit_tx_json(id, req),
             _ => return format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"error\":{{\"code\":-32601,\"message\":\"method not found\"}}}}", id),
         };
-        format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":\"{}\"}}", id, result)
-
+        format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":\"{}\"}}",
+            id, result
+        )
     }
 }
 
@@ -367,7 +378,8 @@ mod tests {
 
     fn test_state() -> DevnetRpc {
         let g = Genesis::devnet();
-        let (peers, _) = devnet_boot(&g, &[(1, "addr1".to_string()), (2, "addr2".to_string())]).unwrap();
+        let (peers, _) =
+            devnet_boot(&g, &[(1, "addr1".to_string()), (2, "addr2".to_string())]).unwrap();
         DevnetRpc::from_state(&g, &peers)
     }
 
@@ -385,11 +397,23 @@ mod tests {
         let genesis = Genesis::devnet();
         let rpc = DevnetRpc::from_state(&genesis, &PeerTable::new());
         let wert = rpc.answer("BOOT_HASH");
-        assert_eq!(wert.len(), 64, "Boot-Hash muss 32 Byte breit sein: {}", wert);
-        assert!(wert.bytes().all(|b| b.is_ascii_hexdigit()), "kein Hex: {}", wert);
+        assert_eq!(
+            wert.len(),
+            64,
+            "Boot-Hash muss 32 Byte breit sein: {}",
+            wert
+        );
+        assert!(
+            wert.bytes().all(|b| b.is_ascii_hexdigit()),
+            "kein Hex: {}",
+            wert
+        );
         assert_eq!(wert, crate::chain::hash_hex(&genesis.boot_hash256()));
         // Ein 64-Bit-Traversal waere eine reine Zahl und damit kein Bindungs-Hash.
-        assert!(wert.parse::<u64>().is_err(), "Boot-Hash darf nicht als Zahl lesbar sein");
+        assert!(
+            wert.parse::<u64>().is_err(),
+            "Boot-Hash darf nicht als Zahl lesbar sein"
+        );
         // JSON-RPC liefert denselben Digest.
         let json = rpc.answer_json("{\"jsonrpc\":\"2.0\",\"method\":\"boot_hash\",\"id\":3}");
         assert!(json.contains(&wert), "JSON-RPC weicht ab: {}", json);
@@ -415,7 +439,9 @@ mod tests {
         assert!(antwort.contains("height=7"), "unerwartet: {antwort}");
         assert!(antwort.contains("quorum_power=2"), "unerwartet: {antwort}");
         assert!(antwort.contains("last_hash=ab12"), "unerwartet: {antwort}");
-        assert!(rpc.answer_json("{\"jsonrpc\":\"2.0\",\"method\":\"height\",\"id\":1}").contains("\"7\""));
+        assert!(rpc
+            .answer_json("{\"jsonrpc\":\"2.0\",\"method\":\"height\",\"id\":1}")
+            .contains("\"7\""));
 
         // Treiber aktualisiert den Stand, RPC liest ihn sofort.
         status.lock().unwrap().height = 9;
@@ -460,7 +486,9 @@ mod tests {
         assert!(antwort.contains(&crate::did::hex_lower(&key.public_key())));
         assert_eq!(rpc.answer("DID_COUNT"), "1");
         assert_eq!(rpc.answer("DID ATC:gibtsnicht"), "ERR: Unbekannte DID");
-        assert!(rpc.answer_json("{\"jsonrpc\":\"2.0\",\"method\":\"did_count\",\"id\":1}").contains("\"result\":\"1\""));
+        assert!(rpc
+            .answer_json("{\"jsonrpc\":\"2.0\",\"method\":\"did_count\",\"id\":1}")
+            .contains("\"result\":\"1\""));
     }
 
     #[test]
