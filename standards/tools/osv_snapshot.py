@@ -7,6 +7,7 @@ from pathlib import Path
 
 SCHEMA = "ATC-DEP-ADVISORY-1"
 SEVERITIES = {"critical", "high", "medium", "low", "unknown"}
+OSV_EVENT_KEYS = {"introduced", "fixed", "last_affected", "limit"}
 ECO_MAP = {
     "crates.io": "cargo",
     "npm": "npm",
@@ -44,14 +45,8 @@ def normalize(raw):
                     continue
                 events = []
                 for ev in r.get("events") or []:
-                    if isinstance(ev, dict):
-                        events.append(
-                            {
-                                "introduced": ev.get("introduced"),
-                                "fixed": ev.get("fixed"),
-                                "last_affected": ev.get("last_affected"),
-                            }
-                        )
+                    # Preserve malformed values too, so validation can reject rather than drop them.
+                    events.append(dict(ev) if isinstance(ev, dict) else ev)
                 if events:
                     ranges.append({"type": r.get("type"), "events": events})
             affected.append(
@@ -127,14 +122,29 @@ def validate(payload):
                 ):
                     errors.append(f"advisory[{i}].affected[{j}].ranges[{k}] invalid type/events")
                     continue
+                event_names = []
                 for e, ev in enumerate(r["events"]):
-                    if not isinstance(ev, dict) or not any(
-                        ev.get(name) is not None
-                        for name in ("introduced", "fixed", "last_affected")
-                    ):
-                        errors.append(
-                            f"advisory[{i}].affected[{j}].ranges[{k}].events[{e}] invalid event"
-                        )
+                    event_path = f"advisory[{i}].affected[{j}].ranges[{k}].events[{e}]"
+                    if not isinstance(ev, dict):
+                        errors.append(f"{event_path} invalid event")
+                        continue
+                    keys = set(ev)
+                    if len(keys) != 1 or not keys.issubset(OSV_EVENT_KEYS):
+                        errors.append(f"{event_path} invalid event keys")
+                        continue
+                    event_name = next(iter(keys))
+                    if not isinstance(ev[event_name], str):
+                        errors.append(f"{event_path} event value must be a string")
+                        continue
+                    event_names.append(event_name)
+                if "introduced" not in event_names:
+                    errors.append(
+                        f"advisory[{i}].affected[{j}].ranges[{k}] missing introduced event"
+                    )
+                if "fixed" in event_names and "last_affected" in event_names:
+                    errors.append(
+                        f"advisory[{i}].affected[{j}].ranges[{k}] combines fixed and last_affected"
+                    )
     return errors
 
 
