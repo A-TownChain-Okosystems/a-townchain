@@ -174,17 +174,30 @@ fn handle(stream: TcpStream, state: &DevnetRpc) -> std::io::Result<()> {
 
 impl DevnetRpc {
     pub fn answer_json(&self, req: &str) -> String {
-        // ID steht nicht immer vor einem Komma; auch "...,\"id\":7}" (letztes Feld) ist valider JSON-RPC.
-        let id = match extract_between(req, "\"id\":", ',').or_else(|| extract_between(req, "\"id\":", '}')) {
-            Some(raw) => match raw.trim().trim_end_matches('}').parse::<u64>() {
-                Ok(id) => id,
-                Err(_) => return "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32600,\"message\":\"invalid request\"}}".to_string(),
-            },
-            None => return "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32600,\"message\":\"invalid request\"}}".to_string(),
+        // Parse the complete JSON document before dispatch. Substring extraction
+        // could otherwise accept malformed requests or read fields from nested data.
+        let parsed: serde_json::Value = match serde_json::from_str(req) {
+            Ok(value) => value,
+            Err(_) => {
+                return "{\\"jsonrpc\\":\\"2.0\\",\\"id\\":null,\\"error\\":{\\"code\\":-32700,\\"message\\":\\"parse error\\"}}".to_string()
+            }
         };
-        let method = match extract_between(req, "\"method\":\"", '"') {
+        let invalid = |id: &str| {
+            format!(
+                "{{\\"jsonrpc\\":\\"2.0\\",\\"id\\":{},\\"error\\":{{\\"code\\":-32600,\\"message\\":\\"invalid request\\"}}}}",
+                id
+            )
+        };
+        if parsed.get("jsonrpc").and_then(serde_json::Value::as_str) != Some("2.0") {
+            return invalid("null");
+        }
+        let id = match parsed.get("id").and_then(serde_json::Value::as_u64) {
+            Some(id) => id,
+            None => return invalid("null"),
+        };
+        let method = match parsed.get("method").and_then(serde_json::Value::as_str) {
             Some(method) if !method.is_empty() => method,
-            _ => return format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"error\":{{\"code\":-32600,\"message\":\"invalid request\"}}}}", id),
+            _ => return invalid(&id.to_string()),
         };
         let result = match method {
             "chain_id" => self.chain_id.clone(),
@@ -461,6 +474,23 @@ mod tests {
         assert_eq!(rpc.answer("DID_COUNT"), "1");
         assert_eq!(rpc.answer("DID ATC:gibtsnicht"), "ERR: Unbekannte DID");
         assert!(rpc.answer_json("{\"jsonrpc\":\"2.0\",\"method\":\"did_count\",\"id\":1}").contains("\"result\":\"1\""));
+    }
+
+    #[test]
+    fn jsonrpc_liest_id_nur_aus_dem_top_level() {
+        let rpc = test_state();
+        let request = "{\\"jsonrpc\\":\\"2.0\\",\\"method\\":\\"ping\\",\\"params\\":{\\"id\\":99},\\"id\\":1}";
+        let response = rpc.answer_json(request);
+        assert!(response.contains("\\"id\\":1"), "Antwort: {}", response);
+        assert!(!response.contains("\\"id\\":99"), "Nested ID darf nicht verwendet werden: {}", response);
+    }
+
+    #[test]
+    fn jsonrpc_lehnt_syntaktisch_ungueltiges_json_ab() {
+        let rpc = test_state();
+        let response = rpc.answer_json("{\\"jsonrpc\\":\\"2.0\\",\\"method\\":\\"ping\\",\\"id\\":1,}");
+        assert!(response.contains("-32700"), "Antwort: {}", response);
+        assert!(response.contains("\\"id\\":null"), "Antwort: {}", response);
     }
 
     #[test]
