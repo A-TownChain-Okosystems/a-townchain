@@ -50,6 +50,19 @@ impl ValidatorSet {
         if self.validators.iter().any(|v| v.id == val.id) {
             return Err(format!("Validator ID {} bereits vorhanden", val.id));
         }
+        // Keep the active voting-power sum representable for every accepted set.
+        self.validators
+            .iter()
+            .filter(|v| v.is_active)
+            .try_fold(0u64, |sum, v| sum.checked_add(v.voting_power))
+            .and_then(|sum| {
+                if val.is_active {
+                    sum.checked_add(val.voting_power)
+                } else {
+                    Some(sum)
+                }
+            })
+            .ok_or_else(|| "Aktive Voting-Power wuerde u64 ueberlaufen".to_string())?;
         self.validators.push(val);
         // Sortierung nach ID fuer Deterministische Proposer-Wahl
         self.validators.sort_by_key(|v| v.id);
@@ -217,6 +230,46 @@ mod tests {
         set.add(Validator { id: 1, pubkey: pk1, voting_power: 10, is_active: true }).unwrap();
         set.add(Validator { id: 2, pubkey: pk2, voting_power: 20, is_active: true }).unwrap();
         (set, sk1, sk2)
+    }
+
+    #[test]
+    fn validator_set_rejects_voting_power_overflow() {
+        let (_, pk1) = keypair(1);
+        let (_, pk2) = keypair(2);
+        let mut set = ValidatorSet::new();
+        set.add(Validator {
+            id: 1,
+            pubkey: pk1,
+            voting_power: u64::MAX,
+            is_active: true,
+        }).unwrap();
+        let result = set.add(Validator {
+            id: 2,
+            pubkey: pk2,
+            voting_power: 1,
+            is_active: true,
+        });
+        assert!(result.is_err());
+        assert_eq!(set.total_voting_power(), u64::MAX);
+    }
+
+    #[test]
+    fn validator_set_allows_inactive_power_without_active_sum_overflow() {
+        let (_, pk1) = keypair(1);
+        let (_, pk2) = keypair(2);
+        let mut set = ValidatorSet::new();
+        set.add(Validator {
+            id: 1,
+            pubkey: pk1,
+            voting_power: u64::MAX,
+            is_active: true,
+        }).unwrap();
+        assert!(set.add(Validator {
+            id: 2,
+            pubkey: pk2,
+            voting_power: u64::MAX,
+            is_active: false,
+        }).is_ok());
     }
 
     #[test]
