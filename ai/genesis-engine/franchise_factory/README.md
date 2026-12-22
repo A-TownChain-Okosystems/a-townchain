@@ -1,49 +1,25 @@
-# Genesis Franchise Factory
+# Genesis Franchise Factory — Engine Boundary
 
-The Franchise Factory is now an integrated production subsystem of `genesis-engine`.
+## Canonical ownership
 
-## Boundary
+The canonical GFF implementation is the standalone repository [genesis-franchise-factory](https://github.com/A-TownChain-Okosystems/genesis-franchise-factory), as declared by standards/registry/repositories.yaml under genesis_content_factory.canonical_repo. The monorepo path ai/genesis-franchise-factory/ is its synchronized subtree mirror.
 
-```text
-Franchise Factory
-  ├─ 17 AI production workflows
-  ├─ Game Factory dependency graph
-  ├─ Artifact + provenance contracts
-  ├─ Franchise core pipeline
-  ├─ DAO model
-  └─ Lifecycle Manager
-          │
-          ▼
-Genesis Engine Runtime / Build / Editor / SDK
-          │
-          ▼
-Games and franchises
-```
+This directory, ai/genesis-engine/franchise_factory/, is **not** a second canonical implementation. Its local gff/ package is a divergent integration/reference copy:
 
-`genesis-chronicles` remains an independent consumer/flagship title and is not a dependency of this subsystem.
+- core.py, dao.py, lifecycle.py and spec_loader.py differ from the canonical package.
+- workflows.py, artifacts.py and game_factory.py are additional engine-side modules not yet present in the canonical GFF repository at the audited revision.
+- tests/test_integration.py imports the local copy directly. This proves test coverage of that copy, not production runtime integration.
 
-## Components
+## Required consolidation
 
-- `gff/core.py` — AD-20 franchise registry and pipeline orchestration
-- `gff/dao.py` — ATC-9900 franchise DAO model
-- `gff/lifecycle.py` — AD-43 lifecycle state machine
-- `gff/spec_loader.py` — canonical `.atc` descriptor loader
-- `gff/workflows.py` — 17 provider-neutral AI factory workflows
-- `gff/artifacts.py` — typed artifact/provenance/evidence contracts
-- `gff/game_factory.py` — deterministic Game Factory dependency graph
+1. Port the engine-only workflow, artifact/provenance and game-factory capabilities into the canonical GFF repository without dropping behavior or tests.
+2. Select and document one package/dependency boundary from Genesis Engine to canonical GFF.
+3. Replace local duplicate domain modules with the selected integration boundary; do not retain parallel implementations.
+4. Run the canonical GFF test and quality gates, then the Genesis Engine integration tests against the exact canonical GFF revision.
+5. Record exact source SHAs, workflow/job evidence and residual integration boundaries before marking the subsystem integrated.
 
-## Game Factory
+Until those gates pass, this directory is **DUPLICATE_IMPLEMENTATION / INTEGRATION_PENDING**, not production-ready and not a separate SSOT.
 
-The Game Factory models Concept, World, Lore, Character, Creature, Combat, Quest, Level, Item, Weapon, Animation, AI NPC, Audio, VFX, Economy, Multiplayer, Build, Testing and LiveOps as typed production stages.
+## Runtime boundaries
 
-The graph fails closed on missing producers and dependency cycles and exposes a deterministic topological order.
-
-## AI boundary
-
-The workflow engine does not call an AI provider directly. Model providers, credentials and external side effects are supplied through injected executors. This preserves deterministic orchestration and keeps provider concerns outside the core.
-
-## Engine integration
-
-The subsystem is located under `franchise_factory/` rather than being made a Rust workspace member. This preserves the existing Python reference implementation while making the Franchise Factory part of the Genesis Engine repository and CI/documentation surface.
-
-Production adapters to engine runtime systems, GCL/ATC-VM and external providers remain explicit integration boundaries and must be backed by implementation evidence before being marked production-ready.
+The canonical GFF currently documents the GCL bus, ATC-VM/Chain binding, store/publishing adapters and DAO contract deployment as open integration work. Genesis Engine must not imply that these boundaries are implemented merely because the local Python tests pass. External AI providers and side effects must remain behind injected, authorized adapters.

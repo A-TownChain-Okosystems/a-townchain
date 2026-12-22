@@ -13,6 +13,11 @@ date: 2026-09-26
 
 ## Overview
 
+## Canonical GFF ownership boundary
+
+The Genesis Franchise Factory is owned by the standalone canonical repository genesis-franchise-factory, not by this Engine repository. The monorepo mirror lives at ai/genesis-franchise-factory/. The local franchise_factory/gff/ package is a divergent, non-canonical copy currently exercised by local integration tests only; production runtime integration is not established by those tests. See the [GFF boundary and consolidation plan](franchise_factory/README.md).
+
+
 Genesis Engine ist eine modulare, KI-native Game-Engine für das A-TownChain-Ökosystem. Sie ist auf Layer L6 der Bauhierarchie angesiedelt und bietet performante Abstraktionen für ECS, Kreaturen-Verhalten, Umwelt-Simulation, Gameplay, AI und Produktions-Workflows.
 
 ## Modul-Architektur
