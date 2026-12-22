@@ -54,6 +54,22 @@ fn gueltige_huelle(_system: &mut System) -> Vec<u8> {
         .container_bytes
 }
 
+// --- Generation isolation -------------------------------------------------
+
+#[test]
+fn quell_deployment_versiegelt_ausschliesslich_atcb_v2() {
+    let mut system = System::devnet().expect("Devnet");
+    let deployment = system.deploy(SOURCE_A, NOW_US).expect("Deployment");
+
+    let inner = Artifact::parse(&deployment.artifact_bytes).expect("inneres ATCB");
+    let outer = Envelope::parse(&deployment.container_bytes).expect("aeussere ATCE-Huelle");
+
+    assert_eq!(inner.generation(), atc_vm::artifact::GENERATION_V2);
+    assert_eq!(outer.generation(), atc_vm::artifact::GENERATION_V2);
+    assert_eq!(inner.program(), outer.program());
+    assert_eq!(inner.hash(), deployment.code_hash);
+}
+
 // --- Phase 1: Eingang ------------------------------------------------------
 
 #[test]
