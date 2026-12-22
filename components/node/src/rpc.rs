@@ -477,6 +477,23 @@ mod tests {
     }
 
     #[test]
+    fn jsonrpc_liest_id_nur_aus_dem_top_level() {
+        let rpc = test_state();
+        let request = "{\\"jsonrpc\\":\\"2.0\\",\\"method\\":\\"ping\\",\\"params\\":{\\"id\\":99},\\"id\\":1}";
+        let response = rpc.answer_json(request);
+        assert!(response.contains("\\"id\\":1"), "Antwort: {}", response);
+        assert!(!response.contains("\\"id\\":99"), "Nested ID darf nicht verwendet werden: {}", response);
+    }
+
+    #[test]
+    fn jsonrpc_lehnt_syntaktisch_ungueltiges_json_ab() {
+        let rpc = test_state();
+        let response = rpc.answer_json("{\\"jsonrpc\\":\\"2.0\\",\\"method\\":\\"ping\\",\\"id\\":1,}");
+        assert!(response.contains("-32700"), "Antwort: {}", response);
+        assert!(response.contains("\\"id\\":null"), "Antwort: {}", response);
+    }
+
+    #[test]
     fn jsonrpc_unbekannte_methode() {
         let rpc = test_state();
         let r = rpc.answer_json("{\"jsonrpc\":\"2.0\",\"method\":\"gib_nichts\",\"id\":3}");
