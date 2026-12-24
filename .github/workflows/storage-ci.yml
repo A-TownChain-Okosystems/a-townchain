@@ -30,7 +30,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Bootstrap lockfile (temporary)
         run: |
-          cargo generate-lockfile --manifest-path components/storage/Cargo.toml
-          cat components/storage/Cargo.lock
+          cargo test --manifest-path components/storage/Cargo.toml
+          cat Cargo.lock
       - name: Storage unit and regression tests
         run: cargo test --manifest-path components/storage/Cargo.toml --locked
