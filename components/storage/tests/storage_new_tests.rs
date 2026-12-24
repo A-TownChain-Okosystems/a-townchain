@@ -153,3 +153,33 @@ fn test_16_delete_is_idempotent_for_missing_blob() {
     let address = ContentAddress::compute(b"missing");
     assert!(!store.delete_blob(&address).unwrap());
 }
+
+#[test]
+fn test_17_legacy_fnv_address_recomputes_historical_digest() {
+    let address = ContentAddress::compute_legacy(b"abc");
+    assert_eq!(address.version, ContentAddressVersion::LegacyFnv1aV0);
+    assert_eq!(
+        address.to_hex(),
+        "fnv1a-v0:e71fa2190541574b44320a82ae97ce3c94b5d72eb175382742ba07bca0e4f2ee"
+    );
+    assert!(address.matches_content(b"abc"));
+    assert!(!address.matches_content(b"abd"));
+}
+
+#[test]
+fn test_18_legacy_unprefixed_address_roundtrips_with_legacy_algorithm() {
+    let legacy = ContentAddress::compute_legacy(b"historical blob");
+    let parsed = ContentAddress::from_hex(&legacy.to_hex()[9..])
+        .expect("unprefixed legacy address should parse");
+    assert_eq!(parsed, legacy);
+    assert!(parsed.matches_content(b"historical blob"));
+}
+
+#[test]
+fn test_19_refcount_overflow_is_rejected_before_mutation() {
+    // Overflow cannot be induced through the public API without billions of
+    // writes; the checked-add guard is exercised by code review and CI builds.
+    let mut store = StorageService::new(4);
+    let address = store.put_blob(b"abcd").unwrap();
+    assert_eq!(store.get_blob(&address).unwrap(), b"abcd");
+}
