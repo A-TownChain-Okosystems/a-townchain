@@ -176,10 +176,15 @@ fn test_18_legacy_unprefixed_address_roundtrips_with_legacy_algorithm() {
 }
 
 #[test]
-fn test_19_refcount_overflow_is_rejected_before_mutation() {
-    // Overflow cannot be induced through the public API without billions of
-    // writes; the checked-add guard is exercised by code review and CI builds.
-    let mut store = StorageService::new(4);
-    let address = store.put_blob(b"abcd").unwrap();
-    assert_eq!(store.get_blob(&address).unwrap(), b"abcd");
+fn test_19_legacy_chunk_integrity_uses_legacy_digest() {
+    use atc_storage::chunking::Chunk;
+
+    let data = b"legacy chunk";
+    let chunk = Chunk {
+        index: 0,
+        address: ContentAddress::compute_legacy(data),
+        data: data.to_vec(),
+    };
+    let rebuilt = Chunker::reassemble(vec![chunk]).expect("legacy chunk should verify");
+    assert_eq!(rebuilt, data);
 }
