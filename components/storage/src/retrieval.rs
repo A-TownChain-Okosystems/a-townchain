@@ -66,12 +66,27 @@ impl StorageRetrieval for StorageService {
         }
 
         // Validate all existing content-address entries before mutating state.
+        let mut increments: HashMap<ContentAddress, usize> = HashMap::new();
         for chunk in &chunks {
             if let Some(existing) = self.chunk_store.get(&chunk.address) {
                 if existing != &chunk.data {
                     return Err(StorageError::CorruptedStorage);
                 }
             }
+            let increment = increments.entry(chunk.address.clone()).or_insert(0);
+            *increment = increment
+                .checked_add(1)
+                .ok_or(StorageError::CorruptedStorage)?;
+        }
+
+        // Check every counter before mutating either the chunk store or manifest.
+        for (chunk_address, increment) in &increments {
+            self.chunk_ref_counts
+                .get(chunk_address)
+                .copied()
+                .unwrap_or(0)
+                .checked_add(*increment)
+                .ok_or(StorageError::CorruptedStorage)?;
         }
 
         let manifest: Vec<ContentAddress> =
@@ -81,7 +96,8 @@ impl StorageRetrieval for StorageService {
             self.chunk_store
                 .entry(chunk.address.clone())
                 .or_insert(chunk.data);
-            *self.chunk_ref_counts.entry(chunk.address).or_insert(0) += 1;
+            let count = self.chunk_ref_counts.entry(chunk.address).or_insert(0);
+            *count += 1;
         }
 
         self.blob_manifests.insert(root_addr.clone(), manifest);
@@ -105,7 +121,7 @@ impl StorageRetrieval for StorageService {
         }
 
         let blob = Chunker::reassemble(chunks).map_err(StorageError::ChunkError)?;
-        if ContentAddress::compute(&blob) != *address {
+        if !address.matches_content(&blob) {
             return Err(StorageError::CorruptedStorage);
         }
         Ok(blob)
@@ -163,7 +179,7 @@ impl StorageRetrieval for StorageService {
             .get(chunk_address)
             .ok_or(StorageError::ChunkError(ChunkError::MissingChunk { index }))?;
 
-        if ContentAddress::compute(data) != *chunk_address {
+        if !chunk_address.matches_content(data) {
             return Err(StorageError::ChunkError(ChunkError::IntegrityMismatch { index }));
         }
 
