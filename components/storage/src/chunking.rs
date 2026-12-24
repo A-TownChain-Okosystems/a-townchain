@@ -54,8 +54,7 @@ impl Chunker {
             if chunk.index != expected_idx {
                 return Err(ChunkError::MissingChunk { index: expected_idx });
             }
-            let actual_addr = ContentAddress::compute(&chunk.data);
-            if actual_addr != chunk.address {
+            if !chunk.address.matches_content(&chunk.data) {
                 return Err(ChunkError::IntegrityMismatch { index: chunk.index });
             }
             blob.extend_from_slice(&chunk.data);

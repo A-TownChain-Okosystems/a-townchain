@@ -3,6 +3,7 @@ name = "atc-storage"
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "ATC Storage — KV-Store MVP mit deterministischem Root-Hash"
+description = "ATC Storage — versioned BLAKE3 content-addressed blob storage"
 
 [dependencies]
+blake3 = "1.8.2"
