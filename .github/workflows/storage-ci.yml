@@ -5,15 +5,13 @@ on:
     branches: [main]
     paths:
       - "components/storage/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
+      - "components/storage/Cargo.lock"
       - ".github/workflows/storage-ci.yml"
   push:
     branches: ["**"]
     paths:
       - "components/storage/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
+      - "components/storage/Cargo.lock"
       - ".github/workflows/storage-ci.yml"
   workflow_dispatch:
 
@@ -30,5 +28,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: Bootstrap lockfile (temporary)
+        run: |
+          cargo generate-lockfile --manifest-path components/storage/Cargo.toml
+          cat components/storage/Cargo.lock
       - name: Storage unit and regression tests
-        run: cargo test --manifest-path components/storage/Cargo.toml
+        run: cargo test --manifest-path components/storage/Cargo.toml --locked
