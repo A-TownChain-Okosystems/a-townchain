@@ -9,7 +9,7 @@ on:
       - "Cargo.lock"
       - ".github/workflows/storage-ci.yml"
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "components/storage/**"
       - "Cargo.toml"
