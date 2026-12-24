@@ -1,0 +1,34 @@
+name: ATC Storage CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "components/storage/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/storage-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "components/storage/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/storage-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atc-storage-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  storage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Storage unit and regression tests
+        run: cargo test --manifest-path components/storage/Cargo.toml

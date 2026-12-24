@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Michael Wroblewski — Apache-2.0
-//! Retrieval-Interface & Storage Service Implementierung.
+//! Retrieval interface and in-memory storage service implementation.
 
 use crate::cas::ContentAddress;
 use crate::chunking::{Chunk, ChunkError, Chunker};
@@ -25,7 +25,10 @@ pub trait StorageRetrieval {
 pub struct StorageService {
     chunk_size: usize,
     blob_manifests: HashMap<ContentAddress, Vec<ContentAddress>>,
-    chunk_store: HashMap<ContentAddress, Chunk>,
+    // Store immutable chunk bytes, not a Chunk carrying a blob-specific index.
+    // The same content chunk can occupy different indexes in different blobs.
+    chunk_store: HashMap<ContentAddress, Vec<u8>>,
+    chunk_ref_counts: HashMap<ContentAddress, usize>,
 }
 
 impl StorageService {
@@ -34,6 +37,7 @@ impl StorageService {
             chunk_size: if chunk_size == 0 { 1024 } else { chunk_size },
             blob_manifests: HashMap::new(),
             chunk_store: HashMap::new(),
+            chunk_ref_counts: HashMap::new(),
         }
     }
 }
@@ -50,10 +54,34 @@ impl StorageRetrieval for StorageService {
         let chunks = Chunker::chunk_data(blob, self.chunk_size)
             .map_err(StorageError::ChunkError)?;
 
-        let mut manifest = Vec::new();
+        // Repeated puts of the same blob must not create duplicate manifest
+        // references or leak reference counts.
+        if self.blob_manifests.contains_key(&root_addr) {
+            let existing = self.get_blob(&root_addr)?;
+            return if existing == blob {
+                Ok(root_addr)
+            } else {
+                Err(StorageError::CorruptedStorage)
+            };
+        }
+
+        // Validate all existing content-address entries before mutating state.
+        for chunk in &chunks {
+            if let Some(existing) = self.chunk_store.get(&chunk.address) {
+                if existing != &chunk.data {
+                    return Err(StorageError::CorruptedStorage);
+                }
+            }
+        }
+
+        let manifest: Vec<ContentAddress> =
+            chunks.iter().map(|chunk| chunk.address.clone()).collect();
+
         for chunk in chunks {
-            manifest.push(chunk.address.clone());
-            self.chunk_store.insert(chunk.address.clone(), chunk);
+            self.chunk_store
+                .entry(chunk.address.clone())
+                .or_insert(chunk.data);
+            *self.chunk_ref_counts.entry(chunk.address).or_insert(0) += 1;
         }
 
         self.blob_manifests.insert(root_addr.clone(), manifest);
@@ -62,25 +90,63 @@ impl StorageRetrieval for StorageService {
 
     fn get_blob(&self, address: &ContentAddress) -> Result<Vec<u8>, StorageError> {
         let manifest = self.blob_manifests.get(address).ok_or(StorageError::NotFound)?;
-        let mut chunks = Vec::new();
+        let mut chunks = Vec::with_capacity(manifest.len());
 
-        for (idx, chunk_addr) in manifest.iter().enumerate() {
-            let chunk = self.chunk_store.get(chunk_addr).ok_or(StorageError::ChunkError(ChunkError::MissingChunk { index: idx }))?;
-            chunks.push(chunk.clone());
+        for (index, chunk_address) in manifest.iter().enumerate() {
+            let data = self
+                .chunk_store
+                .get(chunk_address)
+                .ok_or(StorageError::ChunkError(ChunkError::MissingChunk { index }))?;
+            chunks.push(Chunk {
+                index,
+                address: chunk_address.clone(),
+                data: data.clone(),
+            });
         }
 
-        Chunker::reassemble(chunks).map_err(StorageError::ChunkError)
+        let blob = Chunker::reassemble(chunks).map_err(StorageError::ChunkError)?;
+        if ContentAddress::compute(&blob) != *address {
+            return Err(StorageError::CorruptedStorage);
+        }
+        Ok(blob)
     }
 
     fn delete_blob(&mut self, address: &ContentAddress) -> Result<bool, StorageError> {
-        if let Some(manifest) = self.blob_manifests.remove(address) {
-            for chunk_addr in manifest {
-                self.chunk_store.remove(&chunk_addr);
-            }
-            Ok(true)
-        } else {
-            Ok(false)
+        let Some(manifest) = self.blob_manifests.get(address) else {
+            return Ok(false);
+        };
+
+        // Aggregate repeated references within one manifest and validate the
+        // entire decrement before changing any state (all-or-nothing deletion).
+        let mut decrements: HashMap<ContentAddress, usize> = HashMap::new();
+        for chunk_address in manifest {
+            *decrements.entry(chunk_address.clone()).or_insert(0) += 1;
         }
+
+        for (chunk_address, decrement) in &decrements {
+            let current = self
+                .chunk_ref_counts
+                .get(chunk_address)
+                .copied()
+                .ok_or(StorageError::CorruptedStorage)?;
+            if current < *decrement || !self.chunk_store.contains_key(chunk_address) {
+                return Err(StorageError::CorruptedStorage);
+            }
+        }
+
+        self.blob_manifests.remove(address);
+        for (chunk_address, decrement) in decrements {
+            let current = self.chunk_ref_counts[&chunk_address];
+            if current == decrement {
+                self.chunk_ref_counts.remove(&chunk_address);
+                self.chunk_store.remove(&chunk_address);
+            } else {
+                self.chunk_ref_counts
+                    .insert(chunk_address, current - decrement);
+            }
+        }
+
+        Ok(true)
     }
 
     fn has_blob(&self, address: &ContentAddress) -> bool {
@@ -89,13 +155,26 @@ impl StorageRetrieval for StorageService {
 
     fn get_chunk(&self, address: &ContentAddress, index: usize) -> Result<Chunk, StorageError> {
         let manifest = self.blob_manifests.get(address).ok_or(StorageError::NotFound)?;
-        let chunk_addr = manifest.get(index).ok_or(StorageError::ChunkError(ChunkError::MissingChunk { index }))?;
-        self.chunk_store.get(chunk_addr).cloned().ok_or(StorageError::NotFound)
+        let chunk_address = manifest
+            .get(index)
+            .ok_or(StorageError::ChunkError(ChunkError::MissingChunk { index }))?;
+        let data = self
+            .chunk_store
+            .get(chunk_address)
+            .ok_or(StorageError::ChunkError(ChunkError::MissingChunk { index }))?;
+
+        if ContentAddress::compute(data) != *chunk_address {
+            return Err(StorageError::ChunkError(ChunkError::IntegrityMismatch { index }));
+        }
+
+        Ok(Chunk {
+            index,
+            address: chunk_address.clone(),
+            data: data.clone(),
+        })
     }
 
     fn verify_integrity(&self, address: &ContentAddress) -> Result<bool, StorageError> {
-        let blob = self.get_blob(address)?;
-        let recomputed_addr = ContentAddress::compute(&blob);
-        Ok(recomputed_addr == *address)
+        self.get_blob(address).map(|_| true)
     }
 }
