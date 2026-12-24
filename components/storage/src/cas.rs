@@ -27,6 +27,39 @@ impl ContentAddress {
         }
     }
 
+    /// Recompute the historical 256-bit FNV-derived address used before BLAKE3.
+    /// This is retained only for validating and reading legacy content.
+    pub fn compute_legacy(data: &[u8]) -> Self {
+        let mut hash: u64 = 0xcbf29ce484222325;
+        for &byte in data {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x100000001b3);
+        }
+
+        let rotate_left = hash.rotate_left(17) ^ (data.len() as u64);
+        let rotate_right = hash.rotate_right(31) ^ 0x9e3779b97f4a7c15;
+        let fourth = hash ^ 0xa5a5a5a5a5a5a5a5;
+        let mut digest = [0u8; 32];
+        digest[0..8].copy_from_slice(&hash.to_be_bytes());
+        digest[8..16].copy_from_slice(&rotate_left.to_be_bytes());
+        digest[16..24].copy_from_slice(&rotate_right.to_be_bytes());
+        digest[24..32].copy_from_slice(&fourth.to_be_bytes());
+
+        Self {
+            version: ContentAddressVersion::LegacyFnv1aV0,
+            digest,
+        }
+    }
+
+    /// Recompute an address using the algorithm encoded by its version.
+    pub fn matches_content(&self, data: &[u8]) -> bool {
+        let computed = match self.version {
+            ContentAddressVersion::LegacyFnv1aV0 => Self::compute_legacy(data),
+            ContentAddressVersion::Blake3V1 => Self::compute(data),
+        };
+        computed == *self
+    }
+
     /// Encode the address with an explicit algorithm/version prefix.
     pub fn to_hex(&self) -> String {
         let prefix = match self.version {
