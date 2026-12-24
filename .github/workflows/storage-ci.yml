@@ -13,6 +13,7 @@ on:
     paths:
       - "components/storage/**"
       - "components/storage/Cargo.lock"
+      - "Cargo.lock"
       - ".github/workflows/storage-ci.yml"
   workflow_dispatch:
 
