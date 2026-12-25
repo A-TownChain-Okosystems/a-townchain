@@ -1,3 +1,5 @@
+> **HISTORICAL / SUPERSEDED PLANNING SNAPSHOT — reviewed 2026-12-25.**
+> This 2026-06-09 roadmap is retained for historical traceability. Its Substrate, EVM, multi-chain, agent-count and TVL milestones are legacy planning assumptions, not current technical decisions, normative requirements or delivery commitments. Use the KAI Technology Roadmap 2027 for annual planning and the ecosystem `DELIVERY_REGISTRY.json` for authoritative status and evidence. Revalidate any reused task against current standards and canonical repository ownership.
 # 🗺️ KAI-OS / A-TownChain OS — Vollständige Roadmap
 
 > Letzte Aktualisierung: 2026-06-09 | Version: v1.3.3-beta
