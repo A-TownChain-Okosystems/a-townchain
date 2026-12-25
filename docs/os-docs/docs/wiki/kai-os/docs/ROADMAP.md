@@ -1,3 +1,5 @@
+> **HISTORICAL SNAPSHOT — NOT THE CURRENT DELIVERY STATUS (reviewed 2026-12-25).**
+> This document preserves the planning assumptions and status claims recorded on 2026-07-05. It is not normative, is not a current implementation inventory, and must not be used to infer current completion. Current annual planning is maintained in `a-townchain-ecosystem/docs/roadmap/KAI-TECHNOLOGY-ROADMAP-2027.md`; delivery status and evidence are governed only by `a-townchain-ecosystem/control-plane/DELIVERY_REGISTRY.json`. Validate every implementation claim against the current canonical repository HEAD and exact-SHA CI evidence.
 # A-TownChain OS — Entwicklungs-Roadmap v2.0
 
 > **Version:** 1.0.0 | **Stand:** 05.07.2026 13:45 | **Autorität:** Michael Wroblewski
